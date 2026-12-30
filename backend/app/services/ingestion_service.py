@@ -1,0 +1,190 @@
+"""CSV transaction ingestion service with validation and duplicate protection."""
+
+import io
+from datetime import datetime, timezone
+import pandas as pd
+from fastapi import HTTPException, status
+from sqlalchemy.orm import Session
+
+from app.database.models import Account, Transaction
+from app.schemas.ingestion import IngestionSummary, RowValidationError
+
+REQUIRED_COLUMNS = {
+    "transaction_id",
+    "sender_account",
+    "receiver_account",
+    "amount",
+    "timestamp",
+}
+
+
+def _clean_str(value: object) -> str | None:
+    """Convert a pandas cell to a trimmed string, or None if missing/NaN."""
+    if value is None or pd.isna(value):
+        return None
+    text = str(value).strip()
+    return text if text else None
+
+
+def _parse_timestamp(value: object) -> datetime | None:
+    """Parse a timestamp value into a timezone-aware UTC datetime."""
+    if value is None or pd.isna(value):
+        return None
+    try:
+        parsed = pd.to_datetime(value, utc=True)
+        if pd.isna(parsed):
+            return None
+        return parsed.to_pydatetime().replace(tzinfo=timezone.utc)
+    except (ValueError, TypeError):
+        return None
+
+
+def ingest_transactions_csv(db: Session, file_bytes: bytes) -> IngestionSummary:
+    """Parse, validate, deduplicate, and store transactions from a CSV file."""
+    if not file_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded CSV file is empty.",
+        )
+
+    try:
+        df = pd.read_csv(io.BytesIO(file_bytes))
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unable to parse CSV file: {exc}",
+        ) from exc
+
+    df.columns = [str(col).strip() for col in df.columns]
+    missing_cols = sorted(REQUIRED_COLUMNS - set(df.columns))
+    if missing_cols:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Missing required CSV columns: {', '.join(missing_cols)}",
+        )
+
+    total_records = len(df)
+    if total_records == 0:
+        return IngestionSummary(
+            status="success",
+            total_records=0,
+            valid_records=0,
+            invalid_records=0,
+            duplicate_records=0,
+            accounts_created=0,
+            errors=[],
+        )
+
+    existing_tx_ids = {row[0] for row in db.query(Transaction.transaction_id).all()}
+    existing_account_ids = {row[0] for row in db.query(Account.account_id).all()}
+
+    seen_in_batch: set[str] = set()
+    new_accounts: list[Account] = []
+    new_transactions: list[Transaction] = []
+    errors: list[RowValidationError] = []
+    duplicate_records = 0
+
+    for idx, row in df.iterrows():
+        row_number = int(idx) + 2  # Account for 1-indexed header row
+        tx_id = _clean_str(row.get("transaction_id"))
+        sender = _clean_str(row.get("sender_account"))
+        receiver = _clean_str(row.get("receiver_account"))
+
+        if not tx_id or not sender or not receiver:
+            errors.append(
+                RowValidationError(
+                    row_number=row_number,
+                    transaction_id=tx_id,
+                    reason="Missing required identifier (transaction_id, sender_account, or receiver_account).",
+                )
+            )
+            continue
+
+        if sender == receiver:
+            errors.append(
+                RowValidationError(
+                    row_number=row_number,
+                    transaction_id=tx_id,
+                    reason="sender_account and receiver_account cannot be identical.",
+                )
+            )
+            continue
+
+        if tx_id in existing_tx_ids or tx_id in seen_in_batch:
+            duplicate_records += 1
+            errors.append(
+                RowValidationError(
+                    row_number=row_number,
+                    transaction_id=tx_id,
+                    reason="Duplicate transaction_id; record skipped.",
+                )
+            )
+            continue
+
+        try:
+            raw_amount = row.get("amount")
+            if raw_amount is None or pd.isna(raw_amount):
+                raise ValueError("missing amount")
+            amount = float(raw_amount)
+            if amount <= 0:
+                raise ValueError("amount must be greater than 0")
+        except (ValueError, TypeError) as exc:
+            errors.append(
+                RowValidationError(
+                    row_number=row_number,
+                    transaction_id=tx_id,
+                    reason=f"Invalid amount: {exc}.",
+                )
+            )
+            continue
+
+        timestamp = _parse_timestamp(row.get("timestamp"))
+        if timestamp is None:
+            errors.append(
+                RowValidationError(
+                    row_number=row_number,
+                    transaction_id=tx_id,
+                    reason="Invalid or missing timestamp.",
+                )
+            )
+            continue
+
+        seen_in_batch.add(tx_id)
+        for acc_id in (sender, receiver):
+            if acc_id not in existing_account_ids:
+                existing_account_ids.add(acc_id)
+                new_accounts.append(Account(account_id=acc_id))
+
+        new_transactions.append(
+            Transaction(
+                transaction_id=tx_id,
+                sender_account=sender,
+                receiver_account=receiver,
+                amount=amount,
+                timestamp=timestamp,
+                channel=_clean_str(row.get("channel")),
+                device_id=_clean_str(row.get("device_id")),
+                remarks=_clean_str(row.get("remarks")),
+            )
+        )
+
+    if new_accounts:
+        db.add_all(new_accounts)
+    if new_transactions:
+        db.add_all(new_transactions)
+    if new_accounts or new_transactions:
+        db.commit()
+
+    valid_records = len(new_transactions)
+    invalid_records = total_records - valid_records
+
+    return IngestionSummary(
+        status="success" if valid_records > 0 or total_records == 0 else "partial_failure",
+        total_records=total_records,
+        valid_records=valid_records,
+        invalid_records=invalid_records,
+        duplicate_records=duplicate_records,
+        accounts_created=len(new_accounts),
+        errors=errors,
+    )
+

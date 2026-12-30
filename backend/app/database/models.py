@@ -1,0 +1,94 @@
+"""SQLAlchemy ORM models for accounts, transactions, alerts, and evidence."""
+
+from datetime import datetime, timezone
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, JSON, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.database.connection import Base
+
+
+def _utc_now() -> datetime:
+    """Return the current UTC timestamp."""
+    return datetime.now(timezone.utc)
+
+
+class Account(Base):
+    """Represents a bank or payment account involved in transactions."""
+
+    __tablename__ = "accounts"
+
+    account_id: Mapped[str] = mapped_column(String(64), primary_key=True, index=True)
+    account_holder: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    account_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    ifsc_code: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    risk_score: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    risk_level: Mapped[str] = mapped_column(String(16), default="LOW", nullable=False, index=True)
+    is_flagged: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
+
+    alerts: Mapped[list["Alert"]] = relationship("Alert", back_populates="account")
+
+
+class Transaction(Base):
+    """Represents a directed money transfer between two accounts."""
+
+    __tablename__ = "transactions"
+
+    transaction_id: Mapped[str] = mapped_column(String(64), primary_key=True, index=True)
+    sender_account: Mapped[str] = mapped_column(
+        String(64), ForeignKey("accounts.account_id"), nullable=False, index=True
+    )
+    receiver_account: Mapped[str] = mapped_column(
+        String(64), ForeignKey("accounts.account_id"), nullable=False, index=True
+    )
+    amount: Mapped[float] = mapped_column(Float, nullable=False)
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    channel: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    device_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    remarks: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
+
+    __table_args__ = (
+        Index("ix_transactions_sender_receiver", "sender_account", "receiver_account"),
+    )
+
+
+class Alert(Base):
+    """Represents a suspicious-account or mule-network alert."""
+
+    __tablename__ = "alerts"
+
+    alert_id: Mapped[str] = mapped_column(String(64), primary_key=True, index=True)
+    account_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("accounts.account_id"), nullable=False, index=True
+    )
+    network_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    risk_score: Mapped[float] = mapped_column(Float, nullable=False)
+    risk_level: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    signals: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    model_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    status: Mapped[str] = mapped_column(String(32), default="OPEN", nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
+
+    account: Mapped["Account"] = relationship("Account", back_populates="alerts")
+    evidence_items: Mapped[list["Evidence"]] = relationship(
+        "Evidence", back_populates="alert", cascade="all, delete-orphan"
+    )
+
+
+class Evidence(Base):
+    """Stores investigator-facing evidence linked to an alert."""
+
+    __tablename__ = "evidence"
+
+    evidence_id: Mapped[str] = mapped_column(String(64), primary_key=True, index=True)
+    alert_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("alerts.alert_id"), nullable=False, index=True
+    )
+    evidence_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    related_transaction_ids: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
+
+    alert: Mapped["Alert"] = relationship("Alert", back_populates="evidence_items")
+
