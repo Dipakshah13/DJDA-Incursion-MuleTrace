@@ -1,0 +1,7 @@
+account_id,holder_type,opened_at,opening_balance,holder_name,account_number
+ACC0001,individual,2024-01-15T09:00:00+05:30,100000,Aarav Sharma,910000000001
+ACC0002,individual,2026-11-01T10:00:00+05:30,0,Rohan Verma,910000000002
+ACC0003,individual,2026-11-10T11:00:00+05:30,0,Priya Nair,910000000003
+ACC0004,individual,2026-11-12T12:00:00+05:30,0,Vikram Patel,910000000004
+ACC0005,merchant,2023-05-20T08:30:00+05:30,0,FreshMart Grocery,910000000005
+ACC0006,external,2022-01-01T00:00:00+05:30,0,ATM Cashout Network,910000000006

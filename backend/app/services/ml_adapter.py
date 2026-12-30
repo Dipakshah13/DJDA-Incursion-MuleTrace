@@ -4,6 +4,8 @@ Separates the temporary mock adapter from real ML module execution so the
 ML developer can plug in their Python detector without modifying routes.
 """
 
+import sys
+from pathlib import Path
 from typing import Any, Protocol
 
 from app.core.config import settings
@@ -93,9 +95,29 @@ class ExternalMLAdapter:
             raise MLIntegrationError(f"ML model execution failed: {exc}") from exc
 
 
+class DetectionEngineAdapter:
+    """Adapter invoking the real MuleTrace detection/ engine (XGBoost + Isolation Forest + Rules + SHAP)."""
+
+    def predict(self, payload: MLDetectionInput) -> dict[str, Any]:
+        repo_root = str(Path(__file__).resolve().parents[3])
+        if repo_root not in sys.path:
+            sys.path.insert(0, repo_root)
+        try:
+            from detection.backend_adapter import predict_account
+        except ImportError as exc:
+            raise MLIntegrationError(
+                f"MuleTrace detection engine unavailable: {exc}"
+            ) from exc
+
+        try:
+            return predict_account(payload.model_dump())
+        except Exception as exc:
+            raise MLIntegrationError(f"Detection engine execution failed: {exc}") from exc
+
+
 def get_ml_adapter() -> MLAdapter:
-    """Return the configured ML adapter (mock or real)."""
+    """Return the configured ML adapter (mock or real detection engine)."""
     if settings.use_mock_ml:
         return MockMLAdapter()
-    return ExternalMLAdapter()
+    return DetectionEngineAdapter()
 

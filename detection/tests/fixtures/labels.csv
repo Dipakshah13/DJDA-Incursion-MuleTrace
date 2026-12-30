@@ -1,0 +1,7 @@
+account_id,is_mule,ring_id,role
+ACC0001,0,,victim
+ACC0002,1,RING001,mule
+ACC0003,1,RING001,mule
+ACC0004,1,RING001,mule
+ACC0005,0,,merchant
+ACC0006,0,,external

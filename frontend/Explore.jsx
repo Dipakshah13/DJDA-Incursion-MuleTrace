@@ -47,7 +47,7 @@ function graphData(c, dataset, expanded, show, branch) {
       for (const n of [1 + i, 4 + i])
         add(c.nodes[n].id, c.nodes[n].id, "account", n);
       for (const t of [c.txns[i], c.txns[i + 3], c.txns[i + 6]])
-        edge(t.from.id, t.to.id, money(t.amount), "flow", t.id);
+        if (t) edge(t.from.id, t.to.id, money(t.amount), "flow", t.id);
     }
   }
   if (show && expanded.length) {

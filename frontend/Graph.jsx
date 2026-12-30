@@ -363,6 +363,8 @@ export default function Graph({
         {!story && <Texture points={pts} vertical={vertical} />}
         {c.txns.map(
           ({ from, to }, k) =>
+            pts[from?.n] &&
+            pts[to?.n] &&
             (focus < 0 || k % 3 === focus) &&
             k < upto &&
             stage > Math.floor(k / 3) && (

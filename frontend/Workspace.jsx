@@ -39,6 +39,7 @@ import { Count } from "./Tools";
 import Graph from "./Graph";
 import { saveFile } from "./exports";
 import { LocalSource, sample } from "./adapter";
+import { syncFileToBackend } from "./api";
 const Explore = lazy(() => import("./Explore"));
 const Charts = lazy(() => import("./Charts"));
 const ease = [0.2, 0.85, 0.2, 1];
@@ -590,7 +591,7 @@ export function Explorer({ choose, open, flags, status, update }) {
     </div>
   );
 }
-export function Importer({ dataset, setDataset }) {
+export function Importer({ dataset, setDataset, onBackendSync }) {
   const [error, E] = useState(""),
     [busy, B] = useState(false),
     [drag, D] = useState(false),
@@ -601,6 +602,12 @@ export function Importer({ dataset, setDataset }) {
     B(true);
     try {
       setDataset(await new LocalSource(f).load());
+      try {
+        const synced = await syncFileToBackend(f);
+        if (synced && onBackendSync) onBackendSync(synced);
+      } catch {
+        /* Backend optional in offline preview */
+      }
     } catch (e) {
       E(e.message);
     } finally {

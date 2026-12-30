@@ -42,6 +42,7 @@ import "@fontsource-variable/manrope/index.css";
 import "@fontsource/instrument-serif/latin-400-italic.css";
 import Graph from "./Graph";
 import { money, cases, exportCase } from "./data";
+import { fetchBackendCases } from "./api";
 import "./style.css";
 import "@fontsource/ibm-plex-mono/latin-500.css";
 import {
@@ -797,13 +798,13 @@ function Story({ c, open }) {
                         " sent " +
                         money(c.amount) +
                         " to three accounts in " +
-                        [26, 52, 78][cases.indexOf(c)] +
+                        ([26, 52, 78][cases.indexOf(c)] || 45) +
                         " seconds. The largest transfer was " +
-                        money(c.nodes[1].amount) +
+                        money((c.nodes[1] || c.nodes[0]).amount) +
                         ".",
                       "Each account passed on the full amount to a different recipient. The three branches stayed separate.",
                       "All three branches reached " +
-                        c.nodes[7].id +
+                        (c.nodes[7] || c.nodes[c.nodes.length - 1]).id +
                         " within " +
                         c.duration +
                         ". This pattern warrants review by an investigator.",
@@ -986,11 +987,22 @@ function App() {
   };
 
   const [c, C] = useState(locationCase),
+    [liveTick, setLiveTick] = useState(0),
     [modal, M] = useState(null),
     [type, T] = useState("All"),
     [vertical, V] = useState(innerWidth < 740),
     [full, F] = useState(false),
     [read, R] = useState(() => saved("mtRead", false));
+  const applyLiveCases = (live) => {
+    if (Array.isArray(live) && live.length) {
+      cases.splice(0, cases.length, ...live);
+      setLiveTick((n) => n + 1);
+      C((cur) => live.find((x) => x.id === cur?.id) || live[0]);
+    }
+  };
+  useEffect(() => {
+    fetchBackendCases().then(applyLiveCases);
+  }, []);
   const { scrollYProgress } = useScroll(),
     progress = useSpring(scrollYProgress, { stiffness: 170, damping: 30 });
   const navigate = (target, item = c, push = true) => {
@@ -1305,7 +1317,11 @@ function App() {
               )}
               {page === "Cases" && <Explorer {...shared} />}
               {page === "Import data" && (
-                <Importer dataset={dataset} setDataset={SetData} />
+                <Importer
+                  dataset={dataset}
+                  setDataset={SetData}
+                  onBackendSync={applyLiveCases}
+                />
               )}
               {page === "Network intelligence" && (
                 <div className="wrapper hub">
@@ -1650,8 +1666,29 @@ function App() {
     </Edits.Provider>
   );
 }
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { err: null };
+  }
+  static getDerivedStateFromError(err) {
+    return { err };
+  }
+  render() {
+    if (this.state.err) {
+      return (
+        <pre style={{ padding: 24, color: "#7c213f", whiteSpace: "pre-wrap" }}>
+          {String(this.state.err?.stack || this.state.err)}
+        </pre>
+      );
+    }
+    return this.props.children;
+  }
+}
 createRoot(document.getElementById("root")).render(
-  <MotionConfig reducedMotion="user">
-    <App />
-  </MotionConfig>,
+  <ErrorBoundary>
+    <MotionConfig reducedMotion="user">
+      <App />
+    </MotionConfig>
+  </ErrorBoundary>,
 );
