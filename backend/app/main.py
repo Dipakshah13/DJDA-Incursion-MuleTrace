@@ -1,8 +1,12 @@
 """FastAPI application entry point for MuleTrace India."""
 
 from contextlib import asynccontextmanager
+import os
+from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
@@ -82,16 +86,6 @@ def create_app() -> FastAPI:
     application.include_router(rescue_router, prefix=settings.api_v1_prefix)
     application.include_router(security_router, prefix=settings.api_v1_prefix)
 
-    @application.get("/", tags=["System"])
-    def read_root() -> dict[str, str]:
-        """Return basic API metadata and documentation link."""
-        return {
-            "application": settings.app_name,
-            "version": settings.app_version,
-            "docs_url": "/docs",
-            "health_url": "/health",
-        }
-
     @application.get("/health", tags=["System"])
     def health_check() -> dict[str, str]:
         """Return service health status."""
@@ -99,6 +93,28 @@ def create_app() -> FastAPI:
             "status": "healthy",
             "application": settings.app_name,
         }
+
+    # Optional single-service deployment: serve built React UI when SERVE_FRONTEND=true
+    serve_frontend = os.getenv("SERVE_FRONTEND", "").strip().lower() in {"1", "true", "yes"}
+    dist_dir = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+    if serve_frontend and dist_dir.is_dir():
+        assets_dir = dist_dir / "assets"
+        if assets_dir.is_dir():
+            application.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
+
+        @application.get("/", include_in_schema=False)
+        def serve_spa_root():
+            return FileResponse(dist_dir / "index.html")
+    else:
+        @application.get("/", tags=["System"])
+        def read_root() -> dict[str, str]:
+            """Return basic API metadata and documentation link."""
+            return {
+                "application": settings.app_name,
+                "version": settings.app_version,
+                "docs_url": "/docs",
+                "health_url": "/health",
+            }
 
     return application
 

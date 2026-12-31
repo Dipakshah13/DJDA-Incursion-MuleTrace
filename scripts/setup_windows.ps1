@@ -41,6 +41,8 @@ if ($psqlCmd) {
     $psqlExe = $psqlCmd.Source
 } elseif (Test-Path "C:\Program Files\PostgreSQL\16\bin\psql.exe") {
     $psqlExe = "C:\Program Files\PostgreSQL\16\bin\psql.exe"
+} elseif (Test-Path "D:\PostgreSQL\16\bin\psql.exe") {
+    $psqlExe = "D:\PostgreSQL\16\bin\psql.exe"
 }
 if (-not $psqlExe) {
     Write-Host "ERROR: PostgreSQL 16 not found. Install via (Admin PowerShell):" -ForegroundColor Red
