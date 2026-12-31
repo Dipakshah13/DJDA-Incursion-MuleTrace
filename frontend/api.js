@@ -162,3 +162,42 @@ export async function decideHold(holdId, status, note) {
   }
   return await res.json();
 }
+
+export async function fetchModelMetrics() {
+  const res = await fetch(`${API_BASE}/metrics/model`);
+  if (!res.ok) throw new Error(`Model metrics failed (HTTP ${res.status})`);
+  return await res.json();
+}
+
+export async function fetchAlertDetails(alertId) {
+  const res = await fetch(`${API_BASE}/alerts/${encodeURIComponent(alertId)}/details`);
+  if (!res.ok) throw new Error(`Alert details failed (HTTP ${res.status})`);
+  return await res.json();
+}
+
+export async function fetchWatchlist() {
+  const res = await fetch(`${API_BASE}/watchlist`);
+  if (!res.ok) throw new Error(`Watchlist failed (HTTP ${res.status})`);
+  return await res.json();
+}
+
+export async function runSandbox(params) {
+  const res = await fetch(`${API_BASE}/sandbox/simulate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `Sandbox failed (HTTP ${res.status})`);
+  }
+  return await res.json();
+}
+
+export async function fetchCaseSummary(alertId) {
+  const res = await fetch(`${API_BASE}/cases/${encodeURIComponent(alertId)}/summary`, {
+    method: "POST",
+  });
+  if (!res.ok) throw new Error(`Case summary failed (HTTP ${res.status})`);
+  return await res.json();
+}

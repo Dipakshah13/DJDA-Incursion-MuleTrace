@@ -87,6 +87,7 @@ import {
 } from "lucide-react";
 import { Edits, useEdits, LayoutOptions, UndoBar } from "./Actions";
 import { RescueView } from "./Rescue";
+import { SandboxView } from "./Sandbox";
 import { Presentation, LayoutDashboard, Redo2, Undo2 } from "lucide-react";
 import { flushSync } from "react-dom";
 import "./studio.css";
@@ -96,6 +97,7 @@ const routes = [
   "Overview",
   "Cases",
   "Rescue",
+  "Sandbox",
   "Money trail",
   "Evidence vault",
   "Import data",
@@ -1327,6 +1329,7 @@ function App() {
               )}
               {page === "Cases" && <Explorer {...shared} />}
               {page === "Rescue" && <RescueView notify={notify} />}
+              {page === "Sandbox" && <SandboxView />}
               {page === "Import data" && (
                 <Importer
                   dataset={dataset}

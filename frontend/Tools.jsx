@@ -4,6 +4,7 @@ import { useMotionPreference } from "./motionPreference";
 import { Comparison, Review, ExplainFactors, ReportButtons } from "./Controls";
 import { Upload, Settings, LayoutGrid, LogIn, Layers } from "lucide-react";
 import React, { useState, useRef, useEffect } from "react";
+import { fetchAlertDetails, fetchModelMetrics, fetchWatchlist } from "./api";
 import { motion, animate, AnimatePresence } from "framer-motion";
 import {
   Fingerprint,
@@ -498,6 +499,25 @@ function Report({ c, open, log }) {
 }
 export function ToolView({ name, c, open, log, history }) {
   const [n, N] = useState(1);
+  const [modelMetrics, setModelMetrics] = useState(null);
+  const [alertDetails, setAlertDetails] = useState(null);
+  const [watchlist, setWatchlist] = useState([]);
+
+  useEffect(() => {
+    if (name === "Model insights") {
+      fetchModelMetrics().then(setModelMetrics).catch(() => {});
+    }
+    if (c?.backendSynced && c?.id) {
+      fetchAlertDetails(c.id).then(setAlertDetails).catch(() => {});
+    }
+    if (name === "Mule Ring DNA" || name === "False Positive Shield") {
+      fetchWatchlist().then((d) => setWatchlist(d.watchlist || [])).catch(() => {});
+    }
+  }, [name, c?.id, c?.backendSynced]);
+
+  const ringInfo = alertDetails?.ring || {};
+  const innocentList = alertDetails?.innocent || [];
+
   return (
     <div className="toolview">
       <div className="overline">{c.id} · Synthetic data</div>
@@ -517,13 +537,27 @@ export function ToolView({ name, c, open, log, history }) {
             marks the split and onward hops. Wine-pink marks the merge.
           </p>
           <Comparison c={c} Print={Print} />
-          <h4>Shared device · {c.device}</h4>
-          <p>
-            {c.shared.map((i) => c.nodes[i].id).join(", ")} used the same
-            device.
-          </p>
-          <h4>Common beneficiary · {c.beneficiary}</h4>
-          <p>All three branches reach {c.nodes[7].id}.</p>
+          {ringInfo.ring_id ? (
+            <>
+              <h4>Ring DNA · {ringInfo.ring_id}</h4>
+              <p>
+                Shape: <b>{ringInfo.shape}</b> · Size: <b>{ringInfo.size}</b> · Depth: <b>{ringInfo.depth}</b>
+                {ringInfo.shared_devices?.length ? ` · Shared devices: ${ringInfo.shared_devices.join(", ")}` : ""}
+              </p>
+            </>
+          ) : (
+            <p>No multi-account ring cluster detected for this alert yet.</p>
+          )}
+          {watchlist.length > 0 && (
+            <>
+              <h4>Sleeper Watchlist ({watchlist.length})</h4>
+              <ul>
+                {watchlist.slice(0, 5).map((w) => (
+                  <li key={w.account_id}>{w.account_id} — {w.reason}</li>
+                ))}
+              </ul>
+            </>
+          )}
           <Citations rows={c.txns.slice(6)} open={open} />
           <button
             className="outline"
@@ -535,7 +569,21 @@ export function ToolView({ name, c, open, log, history }) {
         </>
       )}
       {name === "Case Autopilot" && <Report {...{ c, open, log }} />}
-      {name === "False Positive Shield" && <Shield c={c} />}
+      {name === "False Positive Shield" && (
+        <>
+          <Shield c={c} />
+          <h4>Could this be innocent? ({innocentList.length})</h4>
+          {!innocentList.length ? (
+            <p>No innocent counter-indicators triggered for {c.accountId || c.id}.</p>
+          ) : (
+            <ul>
+              {innocentList.map((item) => (
+                <li key={item.code}><b>{item.code}</b>: {item.text}</li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
       {name === "Model insights" && (
         <>
           <p>
@@ -562,11 +610,25 @@ export function ToolView({ name, c, open, log, history }) {
             Confidence reflects evidence completeness and agreement between
             signals. Risk reflects suspicious behaviour.
           </p>
-          <h4>Validation</h4>
-          <p>
-            Precision, recall, F1 and false-alert rate are pending evaluation on
-            a time-split labelled dataset.
-          </p>
+          <h4>Validation (Held-out Test Split, Days 25–30)</h4>
+          {modelMetrics?.model ? (
+            <div>
+              <p>
+                <b>Model</b>: Precision {(modelMetrics.model.precision * 100).toFixed(1)}% ·
+                Recall {(modelMetrics.model.recall * 100).toFixed(1)}% ·
+                F1 {(modelMetrics.model.f1 * 100).toFixed(1)}% ·
+                False-alert rate {(modelMetrics.model.false_alert_rate * 100).toFixed(1)}%
+              </p>
+              <p>
+                <b>Rules only</b>: Precision {(modelMetrics.rules.precision * 100).toFixed(1)}% ·
+                Recall {(modelMetrics.rules.recall * 100).toFixed(1)}% ·
+                F1 {(modelMetrics.rules.f1 * 100).toFixed(1)}% ·
+                False-alert rate {(modelMetrics.rules.false_alert_rate * 100).toFixed(1)}%
+              </p>
+            </div>
+          ) : (
+            <p>Loading live evaluation metrics from backend…</p>
+          )}
         </>
       )}
       {name === "Audit log" && (
