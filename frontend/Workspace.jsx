@@ -39,7 +39,7 @@ import { Count } from "./Tools";
 import Graph from "./Graph";
 import { saveFile } from "./exports";
 import { LocalSource, sample } from "./adapter";
-import { syncFileToBackend } from "./api";
+import { syncFileToBackend, loadDemoDataset } from "./api";
 const Explore = lazy(() => import("./Explore"));
 const Charts = lazy(() => import("./Charts"));
 const ease = [0.2, 0.85, 0.2, 1];
@@ -614,6 +614,39 @@ export function Importer({ dataset, setDataset, onBackendSync }) {
       B(false);
     }
   };
+  const loadDemo = async () => {
+    if (busy) return;
+    E("");
+    B(true);
+    try {
+      const { casesRes, transactions } = await loadDemoDataset();
+      const rows = transactions.map((t) => ({
+        transaction_id: t.transaction_id,
+        sender_id: t.sender_account,
+        receiver_id: t.receiver_account,
+        amount: t.amount,
+        timestamp: t.timestamp,
+        channel: t.channel,
+        device_id: t.device_id,
+        remarks: t.remarks,
+      }));
+      const accounts = Array.from(
+        new Set(rows.flatMap((r) => [r.sender_id, r.receiver_id])),
+      );
+      setDataset({
+        title: "data/generated/transactions.csv (Demo Slice)",
+        rows,
+        accounts,
+      });
+      if (casesRes?.ok && casesRes.cases && onBackendSync) {
+        onBackendSync(casesRes.cases);
+      }
+    } catch (e) {
+      E(e.message);
+    } finally {
+      B(false);
+    }
+  };
   return (
     <div className="wrapper hub">
       <div className="pageTitle between">
@@ -656,13 +689,23 @@ export function Importer({ dataset, setDataset, onBackendSync }) {
                 e.target.value = "";
               }}
             />
-            <button
-              className="solid"
-              onClick={() => ref.current.click()}
-              disabled={busy}
-            >
-              Choose file
-            </button>
+            <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+              <button
+                className="solid"
+                onClick={() => ref.current.click()}
+                disabled={busy}
+              >
+                Choose file
+              </button>
+              <button
+                className="outline"
+                type="button"
+                onClick={loadDemo}
+                disabled={busy}
+              >
+                {busy ? "Loading…" : "Load Demo Dataset (1-Click)"}
+              </button>
+            </div>
             {error && (
               <div role="alert" className="invalid">
                 <SignalArt error />

@@ -15,7 +15,7 @@ import { money } from "./data";
 
 function graphData(c, dataset, expanded, show, branch) {
   if (dataset) {
-    const sel = dataset.rows.slice(0, 100);
+    const sel = dataset.rows.slice(0, 45);
     const stats = new Map();
     const ensure = (id) => {
       if (!stats.has(id)) {
@@ -682,8 +682,8 @@ export default function Explore({ c, dataset, open, theme }) {
             ? info.type === "node"
               ? `${info.title} · ${info.degree} link(s) · Click background to reset`
               : `${info.title} · ${info.source} → ${info.target}`
-            : dataset && dataset.rows.length > 100
-              ? "Showing the first 100 transfers"
+            : dataset && dataset.rows.length > 45
+              ? `Showing 45 of ${dataset.rows.length} loaded transfers in graph`
               : "Click any account or arrow for full context. Drag nodes to rearrange."}
         </span>
         {info && c && Number.isInteger(info.num) && (

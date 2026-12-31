@@ -144,6 +144,19 @@ export async function syncFileToBackend(file) {
   return await fetchBackendCases();
 }
 
+export async function loadDemoDataset() {
+  const res = await fetch(`${API_BASE}/data/load-demo`, { method: "POST" });
+  const errBody = res.ok ? null : await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(errBody?.detail || `Load demo failed (HTTP ${res.status})`);
+  }
+  const [casesRes, txRes] = await Promise.all([
+    fetchBackendCases(),
+    fetchTransactions(100),
+  ]);
+  return { casesRes, transactions: txRes.items || [] };
+}
+
 export async function fetchComplaints() {
   const res = await fetch(`${API_BASE}/complaints`);
   if (!res.ok) throw new Error(`Complaints API failed (HTTP ${res.status})`);

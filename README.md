@@ -1,13 +1,140 @@
 # MuleTrace India
 
-End-to-end synthetic mule-ring detection, Golden Hour FIFO money tracing, supervisor hold sign-off, and investigator workspace.
+**MuleTrace India** is an end-to-end financial crime investigation and **Golden Hour** money-rescue platform. It helps investigators spot coordinated mule-account rings, trace stolen funds across hops using FIFO accounting, review explainable ML risk drivers, and place supervisor-approved holds before funds are cashed out.
+
+- **Live Demo:** https://djda-incursion-muletrace.onrender.com/
+- **API Docs (Swagger):** https://djda-incursion-muletrace.onrender.com/docs
+- **Health Check:** https://djda-incursion-muletrace.onrender.com/health
+- **In-Depth Project Guide:** [docs/ARCHITECTURE_AND_GUIDE.md](docs/ARCHITECTURE_AND_GUIDE.md)
+- **Backend Documentation:** [backend/README.md](backend/README.md)
+
+> **Responsible AI & Privacy Note:** All accounts, transactions, and complaints in this prototype are **100% synthetic**. ML risk scores represent **investigation priority**, not proof of fraud, and account PII is masked by default behind an HMAC-verified audit log.
 
 ---
 
-## 1. Quick Setup (Windows & macOS)
+## 60-Second Judge's Quick Tour
 
-> **Prerequisites:** Python 3.12+, Node.js 20+ (with `npm`), and **PostgreSQL 16** running locally on `127.0.0.1:5432`.
-> Never commit `backend/.env`, API keys, passwords, or TOTP secrets.
+1. **Open the Live App:** Visit https://djda-incursion-muletrace.onrender.com/#security and click **Use Analyst** → **Sign in**.
+2. **Load Sample Data:** Go to **Import Data** (`/#import-data`) and upload `backend/sample_data/synthetic_transactions.csv` to populate accounts, alerts, and the live graph.
+3. **Explore & Rescue:**
+   - Click any node/arrow on the graph for live `₹` context.
+   - Open **Cases** (`/#cases`) & **Money Trail** (`/#money-trail`) for SHAP drivers and **Case Autopilot**.
+   - Open **Rescue** (`/#rescue`), file a complaint on `SYNTH_TX_001`, then switch to **Use Supervisor** (`/#security`) to approve a fund hold.
+   - Open **Sandbox** (`/#sandbox`) and drag the sliders to test adversarial evasion in real time.
+
+---
+
+## Tech Stack
+
+![Python](https://img.shields.io/badge/Python-3.12+-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-Backend_API-009688?style=for-the-badge&logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)
+![Vite](https://img.shields.io/badge/Vite-Frontend-646CFF?style=for-the-badge&logo=vite&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-ORM-D71F00?style=for-the-badge&logo=sqlalchemy&logoColor=white)
+![XGBoost](https://img.shields.io/badge/XGBoost-ML_Detector-FF6600?style=for-the-badge)
+![Cytoscape](https://img.shields.io/badge/Cytoscape.js-Network_Graph-F7B500?style=for-the-badge)
+
+---
+
+## 1. System Architecture
+
+When `SERVE_FRONTEND=true` (used in production on Render), FastAPI serves **both** the built React UI (`frontend/dist`) and the `/api/v1/*` REST API on a single domain—preventing CORS and cookie issues.
+
+```mermaid
+flowchart LR
+    USER["Investigator / Judge\n(Browser)"]
+    UI["React + Vite Frontend\n(Cytoscape.js, Recharts, Framer Motion)"]
+    API["FastAPI Backend\n(/api/v1/* + CORS + Rate Limiter)"]
+
+    subgraph Core["Backend Services & ML"]
+        ING["Ingestion Service\n(CSV / JSON Validation)"]
+        DET["ML Pipeline\n(Rules + Isolation Forest + XGBoost + SHAP)"]
+        FIFO["Golden Hour Rescue\n(FIFO Money Tracer & Holds)"]
+        SEC["Security & Audit\n(Argon2, TOTP, PII Masking, HMAC Chain)"]
+        SBX["Beat the System\n(In-Memory Simulator)"]
+    end
+
+    DB[("PostgreSQL 16\n(Accounts, Txns, Alerts, Complaints, Holds, Audit)")]
+
+    USER <-->|"HTTPS"| UI
+    UI <-->|"REST JSON + Session Cookie"| API
+    API --> ING
+    API --> DET
+    API --> FIFO
+    API --> SEC
+    API --> SBX
+    ING --> DB
+    DET --> DB
+    FIFO --> DB
+    SEC --> DB
+```
+
+---
+
+## 2. End-to-End Investigation Flow
+
+```mermaid
+sequenceDiagram
+    actor User as Investigator
+    participant UI as React UI
+    participant API as FastAPI + ML
+    participant DB as PostgreSQL 16
+
+    User->>UI: 1. Sign in (#security)
+    UI->>API: POST /api/v1/auth/login
+    API-->>UI: Session cookie (analyst or supervisor)
+
+    User->>UI: 2. Upload synthetic CSV (#import-data)
+    UI->>API: POST /api/v1/data/ingest
+    API->>DB: Save Accounts & Transactions
+    API->>API: Run ML Detection & SHAP
+    API->>DB: Save Alerts & Evidence
+
+    User->>UI: 3. Inspect Cases & Graph (#cases / #money-trail)
+    UI->>API: GET /api/v1/alerts & /graph/{account_id}
+    API-->>UI: Risk scores, signals, Cytoscape nodes & edges
+
+    User->>UI: 4. Lodge Complaint & Trace (#rescue)
+    UI->>API: POST /api/v1/complaints & GET /rescue/{id}
+    API-->>UI: Disputed, Holdable, Cashed-out, Hold suggestions
+
+    User->>UI: 5. Test What-If Scenarios (#sandbox)
+    UI->>API: POST /api/v1/sandbox/simulate
+    API-->>UI: Caught/Missed counts & live graph (in-memory)
+```
+
+---
+
+## 3. Key Features at a Glance
+
+| Section / Route | What It Does | Who Can Use It |
+| --- | --- | --- |
+| **Security & Audit** (`/#security`) | Role-based login, PII masking, reason-logged account reveal, and HMAC audit chain verification | `analyst`, `supervisor`, `auditor` |
+| **Import Data** (`/#import-data`) | Drag-and-drop CSV/JSON upload with validation, deduplication, and automatic ML scoring | Authenticated / Demo |
+| **Cases & Evidence** (`/#cases`, `/#evidence`) | Ranked alerts, SHAP risk drivers, **Case Autopilot** summary, and PDF report export | `analyst`, `supervisor` |
+| **Money Trail Graph** (`/#money-trail`) | Interactive Cytoscape.js graph showing `₹` flow, pass-through hubs, click-context cards, and zoom/spread layouts | `analyst`, `supervisor` |
+| **Golden Hour Rescue** (`/#rescue`) | Lodge a victim complaint, run FIFO tracing (`Disputed` / `Can still be held` / `Cashed out`), and approve holds | `supervisor` (holds) |
+| **Beat the System** (`/#sandbox`) | Live slider-driven, in-memory mule-ring simulator with real-time Cytoscape graph | Everyone |
+
+---
+
+## 4. Quick Demo Credentials
+
+For testing and judging on the `#security` page (one-click fill buttons are built into the UI):
+
+| Role | Username | Password | Permissions |
+| --- | --- | --- | --- |
+| **Analyst** | `analyst` | `Analyst@2027` | View masked accounts, reveal PII with reason, inspect cases & graphs |
+| **Supervisor** | `supervisor` | `Supervisor@2027` | Everything Analyst can do + **Approve / Reject fund holds** + view audit log |
+
+*(When `DEMO_NO_TOTP=true` is set in the environment, Supervisor login works without a 6-digit Authenticator code.)*
+
+---
+
+## 5. Local Setup (Windows & macOS)
+
+> **Prerequisites:** Python 3.12+, Node.js 20+, and **PostgreSQL 16** running on `127.0.0.1:5432`.
 
 ### Windows (PowerShell)
 ```powershell
@@ -16,8 +143,6 @@ cd DJDA-Incursion-MuleTrace
 .\scripts\setup_windows.ps1
 .\scripts\start_windows.ps1
 ```
-- If PowerShell blocks script execution, run once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
-- Setup checks Python, Node, and PostgreSQL 16, creates `.venv`, installs pinned dependencies from `requirements.txt`, builds `frontend/`, creates `muletrace` + `muletrace_test` databases, generates `backend/.env` with fresh random local secrets (never overwrites an existing `.env`), seeds demo users, and prints your local demo login & TOTP setup URI.
 
 ### macOS (Terminal)
 ```bash
@@ -27,10 +152,9 @@ chmod +x scripts/setup_macos.sh scripts/start_macos.sh
 ./scripts/setup_macos.sh
 ./scripts/start_macos.sh
 ```
-- Setup checks Python, Node, PostgreSQL 16, and installs `libomp` via Homebrew (required by XGBoost on macOS).
 
-Open **http://127.0.0.1:5173** in your browser (API docs: `http://127.0.0.1:8000/docs`).  
-*Gemini API key (`GEMINI_API_KEY`) and Caddy HTTPS (`https://localhost:8443`) are optional—the app works locally without them.*
+- **Local UI:** `http://localhost:5173`
+- **Local API Docs:** `http://127.0.0.1:8000/docs`
 
 ---
 
@@ -41,32 +165,19 @@ Open **http://127.0.0.1:5173** in your browser (API docs: `http://127.0.0.1:8000
 4. **Golden Hour Rescue (`#rescue`):** Select a complaint (e.g., `CMP901`), inspect `Disputed`, `Can still be held`, `Cashed out`, and the **Linked to Complaint** list (every account the money passed through, separate from model alerts), then approve a hold as `supervisor`.
 5. **Beat the System (`#sandbox`) & Audit Verify (`#security`):** Test adversarial simulations in-memory on `#sandbox`, and click **Verify Chain** on `#security` to confirm HMAC audit log integrity.
 
----
-
-## 3. Repository Structure
 ```text
-├── backend/              # FastAPI app, PostgreSQL models, FIFO rescue, security & tests
-│   ├── .env.example      # Template for local backend/.env (never commit .env)
-│   └── app/              # Routes, services (trace, holds, security, summary, ml_adapter)
+├── backend/              # FastAPI app, SQLAlchemy PostgreSQL models, FIFO rescue, security & tests
+│   ├── app/              # Routes, services, schemas, database models
+│   ├── sample_data/      # synthetic_transactions.csv (15-row demo dataset)
+│   └── tests/            # Pytest + HTTPX test suite
 ├── data/                 # Synthetic dataset generator (data/generate.py) & generated CSVs
-├── detection/            # ML pipeline: features, rules, Isolation Forest, XGBoost, SHAP, evaluate
-│   └── artifacts/        # Included trained model (xgb_model.json, model_meta.json, metrics.json)
-├── docs/                 # Project guides & security demo steps (SECURITY_DEMO_STEPS.md)
-├── frontend/             # React + Vite investigator UI
-├── scripts/              # setup_windows.ps1, start_windows.ps1, setup_macos.sh, start_macos.sh
-├── test_reports/         # Audit reports, stress tests, and Playwright E2E suite
-├── requirements.txt      # Pinned Python dependencies for detection + backend
+├── detection/            # ML pipeline (features, rules, Isolation Forest, XGBoost, SHAP)
+├── docs/                 # In-depth project guide & demo security docs
+├── frontend/             # React + Vite + Cytoscape.js investigator workspace
+├── scripts/              # Automated Windows & macOS setup/start scripts
+├── requirements.txt      # Root Python dependencies (backend + ML)
 ├── Caddyfile             # Optional local HTTPS reverse proxy (https://localhost:8443)
 └── docker-compose.yml    # Optional Docker PostgreSQL 16 service
 ```
 
----
-
-## 4. Common Fixes
-- **Port `8000` or `5173` already in use:** The start script exits with a clear error. Stop the existing `uvicorn`/`node` process or close the previous terminal window, then re-run `start_windows.ps1` / `start_macos.sh`.
-- **PostgreSQL connection failed / password prompt:** Make sure the `postgresql-x64-16` service (Windows) or `brew services start postgresql@16` (macOS) is running on `127.0.0.1:5432`. If `backend/.env` has an old password, delete or edit `backend/.env` and re-run setup.
-- **macOS XGBoost `libomp` error:** Run `brew install libomp`.
-- **Rebuild synthetic data & model (one command):**
-  - Windows: `.\.venv\Scripts\python.exe -m data.generate; .\.venv\Scripts\python.exe -m detection.model --device auto`
-  - macOS: `.venv/bin/python -m data.generate && .venv/bin/python -m detection.model --device auto`
-- **No `GEMINI_API_KEY` set:** Case Autopilot automatically falls back to local Ollama or the built-in template summary (`source: "template"`).
+For a detailed feature-by-feature walkthrough, API breakdown, and deployment guide, see **[docs/ARCHITECTURE_AND_GUIDE.md](docs/ARCHITECTURE_AND_GUIDE.md)**.

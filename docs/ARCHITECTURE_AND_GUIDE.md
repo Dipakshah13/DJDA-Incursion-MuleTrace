@@ -1,0 +1,192 @@
+# MuleTrace India — Complete Project & Operations Guide
+
+This guide explains **everything MuleTrace India does**, how each component works under the hood in simple terms, and how to operate or deploy the platform.
+
+---
+
+## 1. The Problem & Our Solution
+
+### What happens in a real mule-account fraud?
+1. A fraudster tricks a victim into sending money (via UPI, IMPS, or NEFT).
+2. Within minutes, the stolen money is **split** across multiple "mule" bank accounts and **bounced across several hops** (layering) to confuse investigators.
+3. Finally, the money is **cashed out** at an ATM or external account.
+
+### How MuleTrace India solves it
+MuleTrace India gives cybercrime and fraud teams a single workspace to:
+- **Detect** coordinated mule rings using a hybrid ML pipeline (Rules + Isolation Forest + XGBoost + SHAP).
+- **Visualize** how money moves between accounts with an interactive Cytoscape.js graph.
+- **Trace & Rescue** stolen funds during the **Golden Hour** using FIFO (First-In, First-Out) tracing so supervisors can freeze remaining balances before cash-out.
+- **Audit** every investigator action with PII masking and a tamper-evident HMAC audit log.
+
+---
+
+## 2. High-Level Architecture & Data Flow
+
+```mermaid
+flowchart TB
+    subgraph Client["Frontend (React + Vite)"]
+        SEC_UI["#security\nLogin, Masking & Audit"]
+        IMP_UI["#import-data\nCSV/JSON Upload & Graph"]
+        CASE_UI["#cases & #money-trail\nAlerts, Graph & Autopilot"]
+        RES_UI["#rescue\nLodge Complaint & Holds"]
+        SBX_UI["#sandbox\nBeat the System"]
+    end
+
+    subgraph Server["Backend (FastAPI)"]
+        AUTH["Security Service\nArgon2 + Sessions + HMAC"]
+        ING["Ingestion Service\nPandas Validation + Dedup"]
+        ML_AD["ML Adapter\nExternalMLAdapter / Mock"]
+        GRAPH["Graph Service\nBFS Network Builder"]
+        HOLDS["Rescue & Holds\nFIFO Money Tracer"]
+        SUMM["Case Autopilot\nGemini / Ollama / Template"]
+    end
+
+    subgraph ML["Detection Engine (detection/)"]
+        FEAT["Feature Engineering\nVelocity, Fan-in/out, Shared Device"]
+        MODEL["XGBoost + Isolation Forest\n+ SHAP Explanations"]
+    end
+
+    PG[("PostgreSQL 16\naccounts, transactions, alerts,\nevidence, complaints, holds, audit_log")]
+
+    SEC_UI <--> AUTH
+    IMP_UI <--> ING
+    CASE_UI <--> GRAPH
+    CASE_UI <--> SUMM
+    RES_UI <--> HOLDS
+    SBX_UI <--> ML_AD
+
+    ING --> PG
+    AUTH --> PG
+    GRAPH --> PG
+    HOLDS --> PG
+    SUMM --> PG
+    ML_AD <--> FEAT --> MODEL
+```
+
+---
+
+## 3. Database Schema (PostgreSQL 16)
+
+All data is persisted in PostgreSQL 16 via SQLAlchemy ORM models (`backend/app/database/models.py`):
+
+```mermaid
+erDiagram
+    ACCOUNTS ||--o{ TRANSACTIONS : "sender / receiver"
+    ACCOUNTS ||--o{ ALERTS : "flagged in"
+    ALERTS ||--o{ EVIDENCE : "explained by"
+    ACCOUNTS ||--o{ COMPLAINTS : "victim_account"
+    COMPLAINTS ||--o{ HOLDS : "generates"
+
+    ACCOUNTS {
+        string account_id PK
+        string account_holder
+        string account_type
+        string account_number
+        float risk_score
+        string risk_level
+        boolean is_flagged
+    }
+
+    TRANSACTIONS {
+        string transaction_id PK
+        string sender_account FK
+        string receiver_account FK
+        float amount
+        datetime timestamp
+        string channel
+        string device_id
+    }
+
+    ALERTS {
+        string alert_id PK
+        string account_id FK
+        float risk_score
+        string risk_level
+        json signals
+        string model_version
+        string status
+    }
+
+    EVIDENCE {
+        string evidence_id PK
+        string alert_id FK
+        string evidence_type
+        json related_transaction_ids
+        text description
+    }
+
+    COMPLAINTS {
+        string complaint_id PK
+        string victim_account FK
+        string txn_id FK
+        datetime reported_at
+    }
+```
+
+---
+
+## 4. Deep Dive Into Every Feature
+
+### A. Security, PII Masking & HMAC Audit Chain (`#security`)
+- **Password Hashing:** Uses `argon2-cffi` for strong password verification.
+- **Role-Based Access Control (RBAC):**
+  - `analyst`: Can inspect masked accounts, reveal PII (with a mandatory reason), view cases/graphs, and lodge complaints. Cannot approve or reject fund holds (`403 Forbidden`).
+  - `supervisor`: Can do everything an analyst can do, **plus** approve/reject fund holds and view the audit log.
+- **HMAC Audit Chain:** Every sensitive action (login, PII reveal, hold decision) is appended to `audit_log` with a cryptographic HMAC hash chained to the previous entry. Clicking **Verify Chain** recomputes every hash to prove no logs were tampered with.
+
+### B. Data Ingestion (`#import-data`)
+- Accepts CSV or JSON transaction files (`POST /api/v1/data/ingest`).
+- Required CSV columns: `transaction_id`, `sender_account`, `receiver_account`, `amount`, `timestamp`.
+- Validates every row (positive amount, valid timestamp, non-identical sender/receiver), skips duplicate `transaction_id`s, reports row-level errors clearly, auto-creates missing `Account` rows, and triggers ML detection.
+
+### C. Hybrid ML Detection & Explainability (`detection/`)
+- Computes graph and behavioral features (transaction velocity, fan-in/fan-out ratios, rapid pass-through timing, shared devices).
+- Runs **XGBoost + Isolation Forest + Rule signals** and attaches **SHAP** drivers so investigators see *why* an account scored high (risk score = review priority, not proof of fraud).
+- Controlled via `USE_MOCK_ML` (`false` = real trained XGBoost model; `true` = `MockMLAdapter` fallback).
+
+### D. Interactive Money-Flow Graph (`#money-trail` & `#import-data`)
+- Built with **Cytoscape.js** (`frontend/Explore.jsx`).
+- Supports **Spread** (force-directed), **Flow**, and **Orbit** layouts with smooth animations and zoom controls.
+- Highlights pass-through mule hubs and lets you click **any account node** (shows received/sent `₹` totals and clickable neighbor chips) or **any transfer arrow** (shows `transaction_id`, `sender → receiver`, `₹ amount`, `channel`, `timestamp`).
+
+### E. Golden Hour FIFO Rescue & Holds (`#rescue`)
+- Investigators can **Lodge a Complaint** directly in the UI (with a quick-fill dropdown from stored transactions) or via `POST /api/v1/complaints`.
+- The backend runs **FIFO money tracing** from the disputed transaction forward in time and computes:
+  - **Disputed:** Total amount stolen from the victim.
+  - **Can still be held:** Funds still resting in downstream accounts.
+  - **Cashed out:** Funds already withdrawn/exited.
+  - **Invariant check:** Verifies `recoverable + cashed_out == disputed`.
+- A `supervisor` can approve or reject suggested **holds** on linked accounts.
+
+### F. Case Autopilot (`#cases` / `#evidence`)
+- Generates an evidence-grounded investigation summary (`POST /api/v1/cases/{alert_id}/summary`) using **Gemini** (if `GEMINI_API_KEY` is set) → **Ollama** (if running locally) → **built-in template** fallback, plus one-click PDF report export.
+
+### G. Beat the System (`#sandbox`)
+- An **in-memory** adversarial simulator (`POST /api/v1/sandbox/simulate`).
+- Moving any slider (**Amount**, **Splits**, **Hops**, **Delay**, **Cash-out %**, **Shared device**) automatically re-runs the detector in memory (`280ms` debounce) and updates both the **Caught / Missed / Recoverable** metrics and the live **Cytoscape graph** without modifying PostgreSQL.
+
+---
+
+## 5. Step-by-Step Operator Walkthrough (Demo Script)
+
+1. **Open `#security`:** Click **Use Analyst** → **Sign in** (`analyst` / `Analyst@2027`).
+2. **Open `#import-data`:** Upload `backend/sample_data/synthetic_transactions.csv` (15 synthetic transfers). Explore the auto-spread graph and click nodes/arrows.
+3. **Open `#cases` & `#money-trail`:** Inspect flagged accounts, `₹` flows per account, SHAP drivers, and click **Case Autopilot**.
+4. **Open `#rescue`:** Use the **Lodge a Victim Complaint** form → select `SYNTH_TX_001` → click **File Complaint & Trace**. Try approving a hold as `analyst` (blocked `403`).
+5. **Switch to Supervisor:** On `#security`, sign out → click **Use Supervisor** → **Sign in** (`supervisor` / `Supervisor@2027`). Return to `#rescue` and approve the hold.
+6. **Verify Audit Chain:** Return to `#security`, reveal a masked account with a reason, and click **Verify Chain**.
+7. **Open `#sandbox`:** Drag the sliders and watch the detection metrics and live graph react in real time.
+
+---
+
+## 6. Production Deployment (Single-Service on Render)
+
+When `SERVE_FRONTEND=true`, FastAPI serves `frontend/dist` at `/` and `/assets` alongside `/api/v1/*` on one URL:
+
+| Setting | Value |
+| --- | --- |
+| **Build Command** | `pip install -r requirements.txt && cd frontend && npm install && npm run build` |
+| **Start Command** | `cd backend && python -c "from app.database.connection import init_db, SessionLocal; from app.services.security import seed_demo_users; init_db(); db=SessionLocal(); seed_demo_users(db); db.close()" && uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
+| **Key Env Vars** | `SERVE_FRONTEND=true`, `DEMO_NO_TOTP=true`, `USE_MOCK_ML=false`, `DATABASE_URL=...`, `AUDIT_KEY=...` |
+| **Keep-Alive** | External 10-minute ping to `/health` via `cron-job.org` |
+
