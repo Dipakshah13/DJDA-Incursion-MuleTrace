@@ -261,7 +261,7 @@ def generate_dataset(
             minutes=int(rng.integers(0, 60)),
         )
         victim = honest_pool[int(rng.integers(0, len(honest_pool)))]
-        scam_amt = int(rng.integers(25_000, 160_000))
+        scam_amt = int(rng.integers(12_000, 140_000))
         entry_mule = members[0]
         scam_tid = add_txn(victim, entry_mule, scam_amt, t0, channel="UPI")
 
@@ -277,9 +277,10 @@ def generate_dataset(
             )
             cmp_counter += 1
 
-        # Mix of fast (2-9 min) and slower/subtle (15-75 min) hops
-        is_subtle = rng.random() < 0.25
-        hop_min = (15, 65) if is_subtle else (2, 8)
+        # Mix of fast (2-9 min) and varied slower/subtle (20-180 min) hops
+        is_subtle = rng.random() < 0.45
+        hop_min = (20, 180) if is_subtle else (2, 9)
+        retain_factor = float(rng.uniform(0.68, 0.85)) if is_subtle else 0.90
 
         # Pattern 1: Fan-out from entry_mule to 3-4 layer mules
         fan_targets = members[1 : min(len(members) - 1, 5)]
@@ -297,7 +298,7 @@ def generate_dataset(
             # Pattern 2 & 3: Chain / Fan-in to aggregator -> external cash-out
             if target != aggregator:
                 t_hop2 = t_hop + pd.Timedelta(minutes=int(rng.integers(*hop_min)))
-                add_txn(target, aggregator, int(part * 0.90), t_hop2, channel="IMPS")
+                add_txn(target, aggregator, int(part * retain_factor), t_hop2, channel="IMPS")
                 t_cur = max(t_cur, t_hop2)
 
         # Cash-out from aggregator to external
@@ -325,7 +326,8 @@ def generate_dataset(
                 recv = honest_pool[int(rng.integers(0, len(honest_pool)))]
                 if recv == aid:
                     continue
-                amt = int(rng.integers(300, 12_000))
+                # Occasional larger honest P2P transfers (rent, gifts, tuition) for realistic overlap
+                amt = int(rng.integers(15_000, 75_000)) if rng.random() < 0.08 else int(rng.integers(300, 14_000))
             add_txn(aid, recv, amt, ts, channel="UPI")
 
     # 5. Honest look-alikes

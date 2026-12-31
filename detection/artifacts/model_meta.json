@@ -1,6 +1,6 @@
 {
-  "platt_coef": 0.9033784866333008,
-  "platt_intercept": -1.5749797821044922,
+  "platt_coef": 0.951082706451416,
+  "platt_intercept": -1.1832994222640991,
   "feature_columns": [
     "in_total",
     "out_total",
