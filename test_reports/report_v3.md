@@ -22,7 +22,7 @@
 | 3h. All 9 UI Routes, Search, Filter, Graph, 0 5xx errors | **PASS** | All 9 routes rendered in visible Chromium (`1366x768`) with `0` 5xx responses |
 | 4. Metrics Consistency | **PASS** | Canonical `evaluate()` metrics (`Rules F1=0.3594` vs `Model F1=0.8739, FAR=0.0`) shown in app & explained below |
 | 5a. Caddy HTTPS (`https://localhost:8443`) | **PASS** | Caddy running; Playwright loaded `https://localhost:8443/#security` cleanly |
-| 5b. Windows Firewall Rules | **NOT TESTED** | Prepared below; waiting for user approval before modifying host firewall |
+| 5b. Windows Firewall Rules | **PASS** | Inbound TCP `8443` rule `"MuleTrace HTTPS Proxy"` active (`Enabled=True`, `Action=Allow`, `PrimaryStatus=OK`); Firewall enabled on Domain/Private/Public |
 
 ---
 
