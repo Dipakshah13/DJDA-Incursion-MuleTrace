@@ -15,11 +15,11 @@
 ## 60-Second Judge's Quick Tour
 
 1. **Open the Live App:** Visit https://djda-incursion-muletrace.onrender.com/#security and click **Use Analyst** → **Sign in**.
-2. **Load Sample Data:** Go to **Import Data** (`/#import-data`) and upload `backend/sample_data/synthetic_transactions.csv` to populate accounts, alerts, and the live graph.
+2. **Load Demo Data in 1 Click:** Go to **Import Data** (`/#import-data`) and click **Load Demo Dataset (1-Click)**—this loads a connected 350-transfer slice from `data/generated/transactions.csv`, runs ML detection, and seeds complaints `CMP001`–`CMP015` from `data/generated/complaints.csv`.
 3. **Explore & Rescue:**
-   - Click any node/arrow on the graph for live `₹` context.
+   - Click any node/arrow on the graph (capped at 45 transfers for clean spacing) for live `₹` context.
    - Open **Cases** (`/#cases`) & **Money Trail** (`/#money-trail`) for SHAP drivers and **Case Autopilot**.
-   - Open **Rescue** (`/#rescue`), file a complaint on `SYNTH_TX_001`, then switch to **Use Supervisor** (`/#security`) to approve a fund hold.
+   - Open **Rescue** (`/#rescue`) to trace `CMP001`–`CMP015` (or lodge a new complaint), then switch to **Use Supervisor** (`/#security`) to approve a fund hold.
    - Open **Sandbox** (`/#sandbox`) and drag the sliders to test adversarial evasion in real time.
 
 ---

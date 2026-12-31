@@ -134,10 +134,11 @@ erDiagram
   - `supervisor`: Can do everything an analyst can do, **plus** approve/reject fund holds and view the audit log.
 - **HMAC Audit Chain:** Every sensitive action (login, PII reveal, hold decision) is appended to `audit_log` with a cryptographic HMAC hash chained to the previous entry. Clicking **Verify Chain** recomputes every hash to prove no logs were tampered with.
 
-### B. Data Ingestion (`#import-data`)
-- Accepts CSV or JSON transaction files (`POST /api/v1/data/ingest`).
-- Required CSV columns: `transaction_id`, `sender_account`, `receiver_account`, `amount`, `timestamp`.
-- Validates every row (positive amount, valid timestamp, non-identical sender/receiver), skips duplicate `transaction_id`s, reports row-level errors clearly, auto-creates missing `Account` rows, and triggers ML detection.
+### B. Data Ingestion & 1-Click Demo (`#import-data`)
+- Accepts CSV or JSON transaction files (`POST /api/v1/data/ingest`), **or** populates the app in one click via `POST /api/v1/data/load-demo` (**Load Demo Dataset (1-Click)**).
+- `load-demo` extracts a connected **350-transfer slice** from `data/generated/transactions.csv` centered around all 15 complaints in `data/generated/complaints.csv` (`CMP001`–`CMP015`), runs ML detection, and seeds the complaints automatically.
+- Required CSV columns: `transaction_id` (`txn_id`), `sender_account` (`sender_id`), `receiver_account` (`receiver_id`), `amount`, `timestamp`.
+- Validates every row (positive amount, valid timestamp, non-identical sender/receiver), skips duplicate `transaction_id`s, reports row-level errors clearly, and auto-creates missing `Account` rows.
 
 ### C. Hybrid ML Detection & Explainability (`detection/`)
 - Computes graph and behavioral features (transaction velocity, fan-in/fan-out ratios, rapid pass-through timing, shared devices).
@@ -170,9 +171,9 @@ erDiagram
 ## 5. Step-by-Step Operator Walkthrough (Demo Script)
 
 1. **Open `#security`:** Click **Use Analyst** → **Sign in** (`analyst` / `Analyst@2027`).
-2. **Open `#import-data`:** Upload `backend/sample_data/synthetic_transactions.csv` (15 synthetic transfers). Explore the auto-spread graph and click nodes/arrows.
+2. **Open `#import-data`:** Click **Load Demo Dataset (1-Click)** to load the 350-transfer connected slice from `data/generated/transactions.csv` + `CMP001`–`CMP015`. Explore the auto-spread graph (capped at 45 transfers for clean spacing) and click nodes/arrows.
 3. **Open `#cases` & `#money-trail`:** Inspect flagged accounts, `₹` flows per account, SHAP drivers, and click **Case Autopilot**.
-4. **Open `#rescue`:** Use the **Lodge a Victim Complaint** form → select `SYNTH_TX_001` → click **File Complaint & Trace**. Try approving a hold as `analyst` (blocked `403`).
+4. **Open `#rescue`:** Select `CMP001` (or use **Lodge a Victim Complaint** to file a new one). Try approving a hold as `analyst` (blocked `403`).
 5. **Switch to Supervisor:** On `#security`, sign out → click **Use Supervisor** → **Sign in** (`supervisor` / `Supervisor@2027`). Return to `#rescue` and approve the hold.
 6. **Verify Audit Chain:** Return to `#security`, reveal a masked account with a reason, and click **Verify Chain**.
 7. **Open `#sandbox`:** Drag the sliders and watch the detection metrics and live graph react in real time.
