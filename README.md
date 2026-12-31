@@ -1,6 +1,8 @@
 # MuleTrace India
 
-**MuleTrace India** is an end-to-end financial crime investigation and **Golden Hour** money-rescue platform. It helps investigators spot coordinated mule-account rings, trace stolen funds across hops using FIFO accounting, review explainable ML risk drivers, and place supervisor-approved holds before funds are cashed out.
+**MuleTrace India** is an end-to-end financial crime investigation and **Golden Hour** money-rescue platform. It helps investigators uncover coordinated mule-account rings, protect legitimate busy merchants (**Legit Shield**), trace stolen funds across hops using FIFO accounting, review explainable ML risk drivers, and place supervisor-approved holds before funds are cashed out.
+
+> **Why It Matters:** India saw **28 lakh** NCRP-reported digital payment frauds in 2025 involving **₹22,931 crore** (*RBI discussion paper, Apr 2026*). Fraudsters split, hop, and cash out stolen funds across mule rings in minutes—far faster than manual record-stitching.
 
 - **Live Demo:** https://djda-incursion-muletrace.onrender.com/
 - **API Docs (Swagger):** https://djda-incursion-muletrace.onrender.com/docs
@@ -115,6 +117,12 @@ sequenceDiagram
 | **Money Trail Graph** (`/#money-trail`) | Interactive Cytoscape.js graph showing `₹` flow, pass-through hubs, click-context cards, and zoom/spread layouts | `analyst`, `supervisor` |
 | **Golden Hour Rescue** (`/#rescue`) | Lodge a victim complaint, run FIFO tracing (`Disputed` / `Can still be held` / `Cashed out`), and approve holds | `supervisor` (holds) |
 | **Beat the System** (`/#sandbox`) | Live slider-driven, in-memory mule-ring simulator with real-time Cytoscape graph | Everyone |
+
+### Standout USPs (Built on One Evidence Thread)
+- **USP 01 — Mule Ring DNA (`detection/rings.py`):** Fingerprints each coordinated network by shape, size, and shared device/beneficiary links.
+- **USP 02 — Network Storyboard (`Explore.jsx`, `api.js`):** Turns raw transfers into a visual `Receive → Split → Hop → Merge` trail with per-account `₹` totals.
+- **USP 03 — Case Autopilot (`services/summary.py`):** Generates plain-English case summaries grounded strictly in stored IDs (`Gemini → Ollama → template` fallback).
+- **Legit Shield & Calibrated Confidence (`detection/innocent.py`, `scoring.py`):** Protects consistently busy genuine merchants from false alerts while scoring both risk (`0–100`) and evidence confidence.
 
 ---
 

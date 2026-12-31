@@ -21,26 +21,28 @@ When a fraud victim reports a scam, **MuleTrace India** traces the stolen money 
 
 ---
 
-## 2. Hybrid ML Mule-Ring Detection + SHAP Explainability (`#cases`)
+## 2. Hybrid ML Mule-Ring Detection, Legit Shield & SHAP (`#cases`)
 
 ### What it does
-Automatically scans ingested accounts and transfers to score mule-account risk (`0–100`, `LOW / MEDIUM / HIGH`), flagging coordinated mule rings and showing **why** each account was flagged.
+Automatically scans ingested accounts and transfers to score mule-account risk (`0–100`, `LOW / MEDIUM / HIGH`), groups coordinated accounts into **Mule Ring DNA** clusters, protects legitimate high-volume merchants (**Legit Shield**), and shows **why** each account was flagged.
 
 ### How it works
-- **Feature Engineering:** Computes velocity, fan-in/fan-out ratios, rapid pass-through timing, and shared device/beneficiary links.
-- **Hybrid Scoring:** Combines **deterministic rules**, **Isolation Forest** (anomaly detection), and **XGBoost** (`detection/`).
-- **SHAP Drivers:** Attaches human-readable feature contributions so investigators see the top signals behind every score.
+- **Feature Engineering (`detection/features.py`):** Computes velocity, fan-in/fan-out ratios, rapid pass-through timing, Baseline-vs-Now behavioural shifts, and shared device/beneficiary links.
+- **Hybrid Scoring (`detection/anomaly.py`, `model.py`, `rules.py`):** Combines **deterministic rules**, **Isolation Forest** (unsupervised anomaly scores), and calibrated **XGBoost**.
+- **Legit Shield (`detection/innocent.py`):** Separates consistently busy genuine accounts (such as merchants or payroll accounts) from sudden pass-through mule shifts to reduce false-alert overload.
+- **Mule Ring DNA & Confidence (`detection/rings.py`, `scoring.py`):** Fingerprints ring structure and computes **Evidence Confidence** alongside the risk score, plus **SHAP** drivers and benchmark evaluation (`detection/evaluate.py` / `/api/v1/metrics/model`).
 
 ### Real-World Impact & Benefits
 - **Catches Coordinated Rings, Not Just Single Outliers:** Detects splitting/layering patterns that simple threshold rules miss.
+- **Fewer False Alerts on Genuine Merchants:** **Legit Shield** prevents alert fatigue on busy legitimate accounts.
 - **Explainable & Compliant:** Risk scores are clearly framed as **review priority** (not proof of fraud), giving investigators transparent reasons they can defend.
 
 ---
 
-## 3. Interactive Cytoscape Money-Flow Graph (`#money-trail` & `#import-data`)
+## 3. Network Storyboard & Interactive Cytoscape Graph (`#money-trail` & `#import-data`)
 
 ### What it does
-Turns raw transaction rows into an interactive, animated network map showing how money flows from victim → mule hubs → cash-out accounts.
+Turns raw transaction rows into an interactive **Network Storyboard** (`Receive → Split → Hop → Merge`) showing how money flows from victim → mule hubs → cash-out accounts.
 
 ### How it works
 - Built with **Cytoscape.js** + **Framer Motion**.

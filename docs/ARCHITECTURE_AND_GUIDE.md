@@ -168,15 +168,13 @@ erDiagram
 
 ---
 
-## 5. Step-by-Step Operator Walkthrough (Demo Script)
+## 5. Step-by-Step Operator Walkthrough (5-Minute Demo Flow)
 
-1. **Open `#security`:** Click **Use Analyst** → **Sign in** (`analyst` / `Analyst@2027`).
-2. **Open `#import-data`:** Click **Load Demo Dataset (1-Click)** to load the 350-transfer connected slice from `data/generated/transactions.csv` + `CMP001`–`CMP015`. Explore the auto-spread graph (capped at 45 transfers for clean spacing) and click nodes/arrows.
-3. **Open `#cases` & `#money-trail`:** Inspect flagged accounts, `₹` flows per account, SHAP drivers, and click **Case Autopilot**.
-4. **Open `#rescue`:** Select `CMP001` (or use **Lodge a Victim Complaint** to file a new one). Try approving a hold as `analyst` (blocked `403`).
-5. **Switch to Supervisor:** On `#security`, sign out → click **Use Supervisor** → **Sign in** (`supervisor` / `Supervisor@2027`). Return to `#rescue` and approve the hold.
-6. **Verify Audit Chain:** Return to `#security`, reveal a masked account with a reason, and click **Verify Chain**.
-7. **Open `#sandbox`:** Drag the sliders and watch the detection metrics and live graph react in real time.
+1. **Security & Login (`#security`):** Click **Use Analyst** → **Sign in** (`analyst` / `Analyst@2027`) to see masked accounts, reveal an account with a mandatory reason (logged to the **HMAC audit chain**), and verify that an analyst cannot approve holds (`403`). *(With `DEMO_NO_TOTP=true`, **Use Supervisor** also signs in with 1 click; when `DEMO_NO_TOTP=false`, TOTP 2FA is enforced.)*
+2. **Import Data (`#import-data`):** Click **Load Demo Dataset (1-Click)** (or drop any CSV/JSON). It loads a connected **350-transfer slice** from `data/generated/transactions.csv`, runs ML detection, seeds complaints `CMP001`–`CMP015`, and renders an interactive Cytoscape graph (capped at 45 transfers for clarity—click any account or arrow for `₹` context).
+3. **Cases, Money Trail & Case Autopilot (`#cases` & `#money-trail`):** Open any flagged case, inspect the 2-hop mule network graph with per-account `₹` totals and SHAP drivers, click **Case Autopilot** for an evidence-grounded summary (`Gemini → Ollama → template` fallback), or export a **PDF Report**.
+4. **Golden Hour Rescue (`#rescue`):** Pick **`CMP001`** (from `CMP001`–`CMP015`) or file a new one via **Lodge a Victim Complaint**. Inspect **Disputed**, **Can still be held**, **Cashed out**, and the **Linked to Complaint** list, then switch to **`supervisor`** and approve a hold.
+5. **Beat the System (`#sandbox`) & Audit Verify (`#security`):** Drag the sliders on `#sandbox` to watch the **Caught / Missed / Recoverable** metrics and **live Cytoscape graph** update in real time (in-memory only), then click **Verify Chain** on `#security` to prove HMAC audit log integrity.
 
 ---
 
