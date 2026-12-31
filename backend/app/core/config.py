@@ -49,6 +49,10 @@ def _require_database_url() -> str:
         raise RuntimeError(
             "DATABASE_URL is not set. Configure PostgreSQL in backend/.env (no silent SQLite fallback)."
         )
+    if url.startswith("postgres://"):
+        url = "postgresql+psycopg://" + url[len("postgres://") :]
+    elif url.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url[len("postgresql://") :]
     return url
 
 
