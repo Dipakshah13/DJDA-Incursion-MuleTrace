@@ -113,12 +113,63 @@ export function SecurityView({ notify }) {
             <input type="password" aria-label="Password" value={password} onChange={(e) => setPassword(e.target.value)} style={{ width: "100%", padding: 8 }} />
           </label>
           <label>
-            TOTP One-Time Code (Supervisor)
-            <input type="text" aria-label="TOTP Code" value={totp} onChange={(e) => setTotp(e.target.value)} placeholder="6-digit code" style={{ width: "100%", padding: 8 }} />
+            TOTP One-Time Code (Supervisor — optional in demo mode)
+            <input type="text" aria-label="TOTP Code" value={totp} onChange={(e) => setTotp(e.target.value)} placeholder="Leave blank if DEMO_NO_TOTP=true" style={{ width: "100%", padding: 8 }} />
           </label>
           <button type="submit" className="solid">
             <LogIn size={15} /> Sign in
           </button>
+
+          <div
+            style={{
+              marginTop: 6,
+              padding: "10px 12px",
+              borderRadius: 10,
+              background: "rgba(45, 212, 191, 0.08)",
+              border: "1px solid rgba(45, 212, 191, 0.28)",
+              fontSize: 12,
+              display: "grid",
+              gap: 8,
+            }}
+          >
+            <div style={{ fontWeight: 700, color: "#2dd4bf" }}>
+              Demo Credentials (Synthetic Testing)
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <span>
+                <b>Analyst:</b> <code>analyst</code> / <code>Analyst@2027</code>
+              </span>
+              <button
+                type="button"
+                className="outline"
+                style={{ padding: "3px 8px", fontSize: 11 }}
+                onClick={() => {
+                  setUsername("analyst");
+                  setPassword("Analyst@2027");
+                  setTotp("");
+                }}
+              >
+                Use Analyst
+              </button>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <span>
+                <b>Supervisor:</b> <code>supervisor</code> / <code>Supervisor@2027</code>
+              </span>
+              <button
+                type="button"
+                className="outline"
+                style={{ padding: "3px 8px", fontSize: 11 }}
+                onClick={() => {
+                  setUsername("supervisor");
+                  setPassword("Supervisor@2027");
+                  setTotp("");
+                }}
+              >
+                Use Supervisor
+              </button>
+            </div>
+          </div>
         </form>
       ) : (
         <div style={{ display: "grid", gap: 16 }}>

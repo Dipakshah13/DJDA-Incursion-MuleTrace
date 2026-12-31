@@ -103,6 +103,7 @@ def verify_audit_chain(db: Session) -> dict[str, Any]:
 
 def seed_demo_users(db: Session) -> None:
     """Seed demo analyst, supervisor (with TOTP), and auditor accounts if absent."""
+    demo_no_totp = os.getenv("DEMO_NO_TOTP", "").strip().lower() in {"1", "true", "yes"}
     specs = [
         ("USR_ANALYST", "analyst", os.getenv("DEMO_ANALYST_PASS", "Analyst@2027"), "analyst", None),
         (
@@ -110,7 +111,7 @@ def seed_demo_users(db: Session) -> None:
             "supervisor",
             os.getenv("DEMO_SUPERVISOR_PASS", "Supervisor@2027"),
             "supervisor",
-            os.getenv("DEMO_SUPERVISOR_TOTP_SECRET", "JBSWY3DPEHPK3PXP"),
+            None if demo_no_totp else os.getenv("DEMO_SUPERVISOR_TOTP_SECRET", "JBSWY3DPEHPK3PXP"),
         ),
         ("USR_AUDITOR", "auditor", os.getenv("DEMO_AUDITOR_PASS", "Auditor@2027"), "auditor", None),
     ]
@@ -155,7 +156,8 @@ def authenticate_user(
         db.commit()
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials.")
 
-    if user.role == "supervisor" and user.totp_secret:
+    demo_no_totp = os.getenv("DEMO_NO_TOTP", "").strip().lower() in {"1", "true", "yes"}
+    if not demo_no_totp and user.role == "supervisor" and user.totp_secret:
         if not totp_code or not pyotp.TOTP(user.totp_secret).verify(totp_code.strip(), valid_window=1):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
