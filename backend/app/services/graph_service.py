@@ -20,8 +20,9 @@ def build_account_graph(
     account_id: str,
     depth: int = 2,
     max_edges: int = 100,
+    max_nodes: int = 60,
 ) -> GraphResponse:
-    """Build a bounded, deduplicated Cytoscape.js graph around an account."""
+    """Build a bounded (<= 60 nodes, 2 hops) Cytoscape.js graph around an account."""
     center = db.get(Account, account_id)
     if center is None:
         raise HTTPException(
@@ -57,9 +58,15 @@ def build_account_graph(
                 collected_txs[tx.transaction_id] = tx
 
             for neighbor in (tx.sender_account, tx.receiver_account):
-                if neighbor not in visited_accounts:
+                if neighbor not in visited_accounts and len(visited_accounts) < max_nodes:
                     visited_accounts.add(neighbor)
                     queue.append((neighbor, current_depth + 1))
+
+    collected_txs = {
+        tid: tx
+        for tid, tx in collected_txs.items()
+        if tx.sender_account in visited_accounts and tx.receiver_account in visited_accounts
+    }
 
     accounts = db.query(Account).filter(Account.account_id.in_(visited_accounts)).all()
     account_map = {acc.account_id: acc for acc in accounts}
