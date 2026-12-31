@@ -4,7 +4,7 @@ import { useMotionPreference } from "./motionPreference";
 import { Comparison, Review, ExplainFactors, ReportButtons } from "./Controls";
 import { Upload, Settings, LayoutGrid, LogIn, Layers } from "lucide-react";
 import React, { useState, useRef, useEffect } from "react";
-import { fetchAlertDetails, fetchModelMetrics, fetchWatchlist } from "./api";
+import { fetchAlertDetails, fetchCaseSummary, fetchModelMetrics, fetchWatchlist } from "./api";
 import { motion, animate, AnimatePresence } from "framer-motion";
 import {
   Fingerprint,
@@ -431,10 +431,34 @@ function Shield({ c }) {
 }
 function Report({ c, open, log }) {
   const [ready, R] = useState(false);
+  const [apiSummary, setApiSummary] = useState(null);
+  const [sumErr, setSumErr] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const loadSummary = async () => {
+    if (!c?.id) return;
+    setLoading(true);
+    setSumErr("");
+    try {
+      const res = await fetchCaseSummary(c.id);
+      setApiSummary(res);
+    } catch (e) {
+      setSumErr(e.message || "Summary generation failed.");
+    } finally {
+      setLoading(false);
+      R(true);
+    }
+  };
+
   useEffect(() => {
-    let t = setTimeout(() => R(true), 550);
-    return () => clearTimeout(t);
-  }, []);
+    if (c?.backendSynced && c?.id) {
+      loadSummary();
+    } else {
+      const t = setTimeout(() => R(true), 300);
+      return () => clearTimeout(t);
+    }
+  }, [c?.id, c?.backendSynced]);
+
   const rows = report(c);
   const download = () => {
     let a = document.createElement("a");
@@ -475,16 +499,40 @@ function Report({ c, open, log }) {
     <motion.div
       {...{ initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 } }}
     >
-      <div className="notice">
-        <FileCheck2 /> 9 linked transfers · Template preview
-      </div>
-      {rows.map((r, i) => (
-        <div key={i}>
-          <h4>{["Initial split", "Onward transfers", "Consolidation"][i]}</h4>
-          <p>{r.text}</p>
-          <Citations rows={r.records} open={open} />
+      <div className="between" style={{ marginBottom: 10 }}>
+        <div className="notice">
+          <FileCheck2 /> {apiSummary ? `Source: ${apiSummary.source}` : `${rows.length} linked transfers`}
         </div>
-      ))}
+        {c?.backendSynced && (
+          <button className="outline" onClick={loadSummary} disabled={loading}>
+            <Sparkles size={14} /> {loading ? "Generating…" : "Generate Summary"}
+          </button>
+        )}
+      </div>
+      {sumErr && (
+        <div role="alert" className="invalid" style={{ marginBottom: 10 }}>
+          {sumErr}
+        </div>
+      )}
+      {apiSummary?.sentences?.length ? (
+        apiSummary.sentences.map((s, i) => (
+          <div key={i} style={{ marginBottom: 12 }}>
+            <h4>Finding {i + 1}</h4>
+            <p>{s.text}</p>
+            <div style={{ fontSize: 12, color: "var(--muted)" }}>
+              Cited IDs: {(s.ids || []).join(", ") || "None"}
+            </div>
+          </div>
+        ))
+      ) : (
+        rows.map((r, i) => (
+          <div key={i}>
+            <h4>{["Initial split", "Onward transfers", "Consolidation"][i]}</h4>
+            <p>{r.text}</p>
+            <Citations rows={r.records} open={open} />
+          </div>
+        ))
+      )}
       <p>
         Review source records before drawing conclusions. This demo assembles
         the report locally.

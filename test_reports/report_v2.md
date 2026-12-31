@@ -3,7 +3,7 @@
 **Branch:** `fix-all`  
 **Audit Date:** 2026-12-31  
 **Baseline Backup:** `detection/artifacts_backup/`  
-**Accuracy Comparison:** [accuracy_before.md](file:///c:/Users/Dhruvesh/Desktop/incursion/DJDA-Incursion-MuleTrace/test_reports/accuracy_before.md) → [accuracy_after.md](file:///c:/Users/Dhruvesh/Desktop/incursion/DJDA-Incursion-MuleTrace/test_reports/accuracy_after.md)
+**Accuracy Comparison:** [accuracy_before.md](accuracy_before.md) → [accuracy_after.md](accuracy_after.md)
 
 ---
 
@@ -83,7 +83,7 @@
 - HMAC-SHA256 audit chain + `audit_head.hash` + `/audit/verify` tamper detection: **PASS** (`test_security.py`)
 - `slowapi` rate limits & security headers (`nosniff`, `DENY`, `no-store`): **PASS** (`main.py`, `test_security.py`)
 - `pip-audit` (`0` vulnerabilities), `npm audit` (`0` vulnerabilities), secrets scan (`0` secrets): **PASS**
-- Windows Firewall & Caddy HTTPS: **NOT TESTED** (documented in [SECURITY_DEMO_STEPS.md](file:///c:/Users/Dhruvesh/Desktop/incursion/DJDA-Incursion-MuleTrace/docs/SECURITY_DEMO_STEPS.md) for host execution).
+- Windows Firewall & Caddy HTTPS: **NOT TESTED** (documented in [SECURITY_DEMO_STEPS.md](../docs/SECURITY_DEMO_STEPS.md) for host execution).
 
 ### 10. PostgreSQL & Speed
 - `docker-compose.yml` (`127.0.0.1:5432:5432`) & `psycopg[binary]`: **PASS** (`docker compose config -q`). Live PostgreSQL container startup: **NOT TESTED** (tested against SQLite; Docker daemon not started on host).

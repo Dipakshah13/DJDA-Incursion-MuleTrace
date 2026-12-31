@@ -56,6 +56,7 @@ def generate_case_summary(
     # Build substitute ID map so real account IDs/names never leave to external LLM
     sub_map = {alert.account_id: "SUB_ACC_1"}
     reverse_sub = {"SUB_ACC_1": alert.account_id}
+    llm_allowed_ids = set(ev_ids) | set(txn_ids) | {alert.alert_id} | set(sub_map.values())
     prompt_payload = {
         "alert_id": alert.alert_id,
         "account_sub": sub_map[alert.account_id],
@@ -66,13 +67,16 @@ def generate_case_summary(
         "transaction_ids": txn_ids[:15],
     }
 
+    def _finish_llm(raw_sentences: list[dict[str, Any]], source: str) -> dict[str, Any]:
+        validated = _validate_sentences(raw_sentences, llm_allowed_ids)
+        for s in validated:
+            s["ids"] = [reverse_sub.get(i, i) for i in s["ids"]]
+        return {"sentences": validated, "source": source}
+
     # Optional injected override for testing
     if llm_override is not None:
         raw = llm_override(prompt_payload)
-        validated = _validate_sentences(raw, allowed_ids | set(sub_map.values()))
-        for s in validated:
-            s["ids"] = [reverse_sub.get(i, i) for i in s["ids"]]
-        return {"sentences": validated, "source": "gemini"}
+        return _finish_llm(raw, "gemini")
 
     # 1. Try Gemini if GEMINI_API_KEY is configured
     gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
@@ -88,7 +92,7 @@ def generate_case_summary(
                                 "text": (
                                     "Return JSON {\"sentences\":[{\"text\":str,\"ids\":[str]}]}. "
                                     "Use ONLY these IDs: "
-                                    + json.dumps(sorted(allowed_ids))
+                                    + json.dumps(sorted(llm_allowed_ids))
                                     + ". Evidence: "
                                     + json.dumps(prompt_payload)
                                 )
@@ -99,10 +103,16 @@ def generate_case_summary(
             }
             r = httpx.post(url, json=body, timeout=8.0)
             if r.status_code == 200:
-                txt = r.json()["candidates"][0]["content"]["parts"][0]["text"]
-                parsed = json.loads(txt.strip().strip("`json").strip("`"))
-                validated = _validate_sentences(parsed.get("sentences", []), allowed_ids)
-                return {"sentences": validated, "source": "gemini"}
+                txt = r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+                if txt.startswith("```"):
+                    lines = txt.splitlines()
+                    if lines and lines[0].startswith("```"):
+                        lines = lines[1:]
+                    if lines and lines[-1].strip().startswith("```"):
+                        lines = lines[:-1]
+                    txt = "\n".join(lines).strip()
+                parsed = json.loads(txt)
+                return _finish_llm(parsed.get("sentences", []), "gemini")
         except Exception:
             pass
 

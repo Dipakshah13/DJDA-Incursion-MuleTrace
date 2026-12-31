@@ -33,7 +33,8 @@ def test_sandbox_simulate_in_memory_leaves_db_unchanged(test_client) -> None:
         assert db.query(Transaction).count() == before_count
 
 
-def test_case_summary_template_and_rejects_invented_ids(test_client) -> None:
+def test_case_summary_template_and_rejects_invented_ids(test_client, monkeypatch) -> None:
+    monkeypatch.setenv("GEMINI_API_KEY", "")
     client, TestingSession = test_client
     sample_csv = Path(__file__).resolve().parent.parent / "sample_data" / "synthetic_transactions.csv"
     with sample_csv.open("rb") as fh:

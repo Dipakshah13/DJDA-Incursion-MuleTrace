@@ -95,7 +95,7 @@ export class LocalSource implements TransactionSource {
       } catch {
         throw Error("Invalid JSON. Provide a list of transfer records.");
       }
-      return normalize(f.name, obj);
+      return normalize(f.name, Array.isArray(obj) ? obj : obj?.transactions || []);
     }
     if (!/\.csv$/i.test(f.name)) throw Error("Select a CSV or JSON file.");
     const parsed = Papa.parse(text, {

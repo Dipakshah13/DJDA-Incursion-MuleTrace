@@ -107,3 +107,35 @@ def test_accuracy_complaints_cmp901_cmp902_cmp903_invariant(test_client) -> None
         body = res.json()
         assert body["disputed"] > 0
         assert body["recoverable"] + body["cashed_out"] == body["disputed"]
+
+
+def test_complaint_linked_accounts_and_merchant_review_separate_from_alerts(test_client) -> None:
+    client, TestingSession = test_client
+    acc_dir = Path(__file__).resolve().parents[2] / "detection" / "tests" / "fixtures" / "accuracy"
+    with TestingSession() as db:
+        _load_csv_into_db(db, acc_dir)
+        # Mark one linked receiver as a non-flagged merchant to verify merchant review marking
+        m_acc = db.get(Account, "ACC9012")
+        if m_acc is not None:
+            m_acc.account_type = "merchant"
+            m_acc.is_flagged = False
+            db.commit()
+
+    alerts_before = client.get("/api/v1/alerts").json()["total"]
+    res = client.get("/api/v1/rescue/CMP901")
+    assert res.status_code == 200
+    body = res.json()
+    linked = body["complaint_linked_accounts"]
+    assert len(linked) >= 2
+    assert all(item["label"] == "Linked to complaint" for item in linked)
+    assert any(item["already_sent_on"] for item in linked)
+    assert all(item["max_hold_amount"] <= item["disputed_balance"] for item in linked)
+    assert all(h["amount"] <= next(x["disputed_balance"] for x in linked if x["account_id"] == h["account_id"]) for h in body["holds"])
+    # Genuine merchant marked for review
+    m_item = next((x for x in linked if x["account_id"] == "ACC9012"), None)
+    if m_item is not None:
+        assert m_item["looks_genuine_merchant"] is True
+        assert "review" in m_item["review_status"].lower()
+    # Must remain separate from model alerts
+    alerts_after = client.get("/api/v1/alerts").json()["total"]
+    assert alerts_after == alerts_before

@@ -7,7 +7,6 @@
 ---
 
 ## 1. Summary Table
-
 | Area | Status | Proof / Notes |
 |---|---|---|
 | 1. PostgreSQL 16 (`localhost` only, non-superuser `muletrace_app`, `muletrace` + `muletrace_test`, no SQLite fallback) | **PASS** | `SHOW listen_addresses` → `localhost`; `rolsuper` → `False`; `28/28` backend tests passed on `muletrace_test`; `7` alerts persisted across uvicorn restart |

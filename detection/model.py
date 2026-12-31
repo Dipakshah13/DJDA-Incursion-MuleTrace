@@ -145,7 +145,7 @@ class MuleModelBundle:
         """Return calibrated mule probabilities in [0, 1] per account_id."""
         if features.empty:
             return {}
-        X = features[self.feature_columns].to_numpy(dtype=np.float32)
+        X = features.reindex(columns=self.feature_columns, fill_value=0.0).to_numpy(dtype=np.float32)
         self.booster.set_params(device="cpu")
         raw_p = np.clip(self.booster.predict_proba(X)[:, 1], 1e-6, 1.0 - 1e-6)
         logits = np.log(raw_p / (1.0 - raw_p))
@@ -157,7 +157,7 @@ class MuleModelBundle:
         """Return top 3 SHAP signals per account_id (separate from rule facts)."""
         if features.empty:
             return {}
-        X = features[self.feature_columns].to_numpy(dtype=np.float32)
+        X = features.reindex(columns=self.feature_columns, fill_value=0.0).to_numpy(dtype=np.float32)
         explainer = shap.TreeExplainer(self.booster)
         shap_vals = explainer.shap_values(X)
         if isinstance(shap_vals, list):

@@ -233,6 +233,50 @@ export function RescueView({ notify }) {
               </div>
             )}
           </div>
+
+          {rescue.complaint_linked_accounts?.length > 0 && (
+            <div className="paper block3" style={{ marginTop: 16 }}>
+              <h3>Linked to Complaint ({rescue.complaint_linked_accounts.length} accounts)</h3>
+              <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>
+                Every internal account the disputed funds passed through (including accounts that already sent funds on), kept separate from model alerts.
+              </p>
+              <div style={{ display: "grid", gap: 10, marginTop: 10 }}>
+                {rescue.complaint_linked_accounts.map((a) => (
+                  <div
+                    key={a.account_id}
+                    style={{
+                      border: "1px solid var(--rule)",
+                      borderRadius: 10,
+                      padding: 12,
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 12,
+                    }}
+                  >
+                    <div>
+                      <strong>{a.account_id}</strong>{" "}
+                      <span style={{ fontSize: 12, padding: "2px 8px", borderRadius: 999, background: "var(--wash)", fontWeight: 600 }}>
+                        {a.label}
+                      </span>{" "}
+                      · Model risk {a.risk_score}/100
+                      {a.looks_genuine_merchant && (
+                        <span style={{ marginLeft: 8, color: "#9a6700", fontWeight: 700 }}>
+                          Likely genuine merchant — marked for review
+                        </span>
+                      )}
+                      <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>
+                        Received {money(a.disputed_received)} · Disputed balance {money(a.disputed_balance)} · {a.review_status}
+                      </div>
+                    </div>
+                    <div style={{ fontSize: 12, color: "var(--muted)" }}>
+                      Max hold: <b>{money(a.max_hold_amount)}</b>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>

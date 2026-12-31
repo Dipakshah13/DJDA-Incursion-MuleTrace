@@ -58,6 +58,8 @@ def trace_complaint(
         queues[aid] = q
 
     disputed_txns_by_account: dict[str, list[str]] = {}
+    disputed_inflow_by_account: dict[str, int] = {}
+    disputed_order: list[str] = []
     timeline: list[dict[str, Any]] = []
     cashed_out = 0
     complained_ts = _as_utc(complained_txn.timestamp)
@@ -97,6 +99,9 @@ def trace_complaint(
 
             q_recv.append(Lot(amount=disputed_total, disputed=True))
             disputed_txns_by_account.setdefault(receiver, []).append(tx.transaction_id)
+            disputed_inflow_by_account[receiver] = disputed_inflow_by_account.get(receiver, 0) + disputed_total
+            if receiver not in disputed_order:
+                disputed_order.append(receiver)
             complained_seen = True
             recv_acc = accounts.get(receiver)
             if recv_acc is not None and (recv_acc.account_type or "").lower() == "external":
@@ -129,6 +134,9 @@ def trace_complaint(
 
         if moved_disputed > 0:
             disputed_txns_by_account.setdefault(receiver, []).append(tx.transaction_id)
+            disputed_inflow_by_account[receiver] = disputed_inflow_by_account.get(receiver, 0) + moved_disputed
+            if receiver not in disputed_order:
+                disputed_order.append(receiver)
             recv_acc = accounts.get(receiver)
             if recv_acc is not None and (recv_acc.account_type or "").lower() == "external":
                 cashed_out += moved_disputed
@@ -162,5 +170,7 @@ def trace_complaint(
         "cashed_out": cashed_out,
         "per_account_disputed": per_account_disputed,
         "disputed_txns_by_account": disputed_txns_by_account,
+        "disputed_inflow_by_account": disputed_inflow_by_account,
+        "disputed_order": disputed_order,
         "timeline": timeline,
     }

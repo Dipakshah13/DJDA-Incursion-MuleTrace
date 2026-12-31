@@ -161,10 +161,11 @@ def generate_dataset(
 
     # 3. Build 30 mule rings spread across all 3 time splits:
     # Train: days 1-20 (18 rings), Calibrate: days 21-24 (5 rings), Test: days 25-30 (7 rings)
+    n_rings = 30
     ring_days = (
-        list(rng.integers(1, 20, size=18))
-        + list(rng.integers(21, 25, size=5))
-        + list(rng.integers(25, n_days, size=7))
+        list(rng.integers(1, 19, size=18))
+        + list(rng.integers(21, 24, size=5))
+        + list(rng.integers(25, n_days - 1, size=7))
     )
     rng.shuffle(ring_days)
 
@@ -208,11 +209,15 @@ def generate_dataset(
         )
         return tid
 
-    honest_pool = available_for_rings[260:]  # remaining honest individuals
+    honest_pool = available_for_rings[300:]  # remaining honest individuals
+
+    archetypes = ["fast", "slow", "small", "split_merge", "long_chain", "merchant_mule"]
+    archetype_probs = [0.25, 0.25, 0.15, 0.12, 0.13, 0.10]
 
     for r_idx in range(n_rings):
         ring_id = f"RING{r_idx + 1:03d}"
-        ring_size = int(rng.integers(4, 11))
+        arch = str(rng.choice(archetypes, p=archetype_probs))
+        ring_size = int(rng.integers(6, 9)) if arch == "long_chain" else int(rng.integers(4, 10))
         members = available_for_rings[ring_cursor : ring_cursor + ring_size]
         ring_cursor += ring_size
 
@@ -222,7 +227,7 @@ def generate_dataset(
         ring_dev = dev_ids[1520 + r_idx]
 
         # Some rings share a device across 3-4 members; some don't (harder cases)
-        if rng.random() < 0.70:
+        if rng.random() < 0.65:
             n_shared = min(len(members), int(rng.integers(3, 6)))
             for m in members[:n_shared]:
                 acc_primary_dev[m] = ring_dev
@@ -246,22 +251,35 @@ def generate_dataset(
         for m in members:
             labels_map[m] = (1, ring_id, "mule")
 
-        # Make 1-2 members dormant accounts that wake up
+        # Make 1-2 members dormant accounts that wake up, and 1 new account
         for m in members[: min(2, len(members))]:
             acc_opened[m] = BASE_START - pd.Timedelta(days=int(rng.integers(300, 900)))
-            # Small old history before day 1
             old_ts = BASE_START - pd.Timedelta(days=int(rng.integers(30, 120)), hours=14)
             add_txn(m, honest_pool[int(rng.integers(0, len(honest_pool)))], int(rng.integers(200, 900)), old_ts, "UPI")
+        if len(members) >= 3:
+            acc_opened[members[2]] = BASE_START + pd.Timedelta(days=max(0, int(ring_days[r_idx]) - int(rng.integers(1, 7))))
+
+        # If merchant-disguised mule, give small background customer inflows
+        if arch == "merchant_mule":
+            for m in members:
+                for bd in range(max(0, int(ring_days[r_idx]) - 5), int(ring_days[r_idx]) + 1):
+                    for _ in range(int(rng.integers(1, 4))):
+                        cust = honest_pool[int(rng.integers(0, len(honest_pool)))]
+                        bts = BASE_START + pd.Timedelta(days=bd, hours=int(rng.integers(10, 20)), minutes=int(rng.integers(0, 60)))
+                        add_txn(cust, m, int(rng.integers(200, 1_800)), bts, channel="UPI")
 
         # Active ring event day
         day_offset = int(ring_days[r_idx])
         t0 = BASE_START + pd.Timedelta(
             days=day_offset,
-            hours=int(rng.integers(9, 22)),
+            hours=int(rng.integers(9, 20)),
             minutes=int(rng.integers(0, 60)),
         )
         victim = honest_pool[int(rng.integers(0, len(honest_pool)))]
-        scam_amt = int(rng.integers(12_000, 140_000))
+        if arch == "small":
+            scam_amt = int(rng.integers(2_500, 10_000))
+        else:
+            scam_amt = int(rng.integers(15_000, 130_000))
         entry_mule = members[0]
         scam_tid = add_txn(victim, entry_mule, scam_amt, t0, channel="UPI")
 
@@ -277,38 +295,59 @@ def generate_dataset(
             )
             cmp_counter += 1
 
-        # Mix of fast (2-9 min) and varied slower/subtle (20-180 min) hops
-        is_subtle = rng.random() < 0.45
-        hop_min = (20, 180) if is_subtle else (2, 9)
-        retain_factor = float(rng.uniform(0.68, 0.85)) if is_subtle else 0.90
+        if arch == "slow":
+            hop_min = (180, 1440)  # 3h to 24h per hop
+            retain_factor = float(rng.uniform(0.75, 0.92))
+        elif arch == "long_chain":
+            hop_min = (15, 180)
+            retain_factor = float(rng.uniform(0.82, 0.94))
+        elif arch in ("split_merge", "merchant_mule"):
+            hop_min = (10, 120)
+            retain_factor = float(rng.uniform(0.78, 0.92))
+        elif arch == "small":
+            hop_min = (5, 90)
+            retain_factor = float(rng.uniform(0.75, 0.90))
+        else:
+            hop_min = (2, 9)
+            retain_factor = 0.90
 
-        # Pattern 1: Fan-out from entry_mule to 3-4 layer mules
-        fan_targets = members[1 : min(len(members) - 1, 5)]
-        if not fan_targets:
-            fan_targets = [members[-1]]
-        rem = scam_amt
         t_cur = t0
         aggregator = members[-1]
-        for idx_t, target in enumerate(fan_targets):
-            part = rem // (len(fan_targets) - idx_t)
-            part = max(2000, min(rem, part + int(rng.integers(-1000, 1000))))
-            rem -= part
-            t_hop = t0 + pd.Timedelta(minutes=int(rng.integers(*hop_min)))
-            add_txn(entry_mule, target, part, t_hop, channel="IMPS")
-            # Pattern 2 & 3: Chain / Fan-in to aggregator -> external cash-out
-            if target != aggregator:
-                t_hop2 = t_hop + pd.Timedelta(minutes=int(rng.integers(*hop_min)))
-                add_txn(target, aggregator, int(part * retain_factor), t_hop2, channel="IMPS")
-                t_cur = max(t_cur, t_hop2)
+        max_end = BASE_START + pd.Timedelta(days=n_days, hours=23)
+
+        if arch == "long_chain":
+            cur_amt = scam_amt
+            for i in range(len(members) - 1):
+                t_cur = min(max_end, t_cur + pd.Timedelta(minutes=int(rng.integers(*hop_min))))
+                cur_amt = max(500, int(cur_amt * retain_factor))
+                add_txn(members[i], members[i + 1], cur_amt, t_cur, channel="IMPS")
+        else:
+            # Fan-out from entry_mule to layer mules, then fan-in to aggregator
+            fan_targets = members[1 : min(len(members) - 1, 6)]
+            if not fan_targets:
+                fan_targets = [members[-1]]
+            rem = scam_amt
+            min_part = 400 if arch == "small" else 2000
+            for idx_t, target in enumerate(fan_targets):
+                part = rem // (len(fan_targets) - idx_t)
+                jitter = int(rng.integers(-200, 200)) if arch == "small" else int(rng.integers(-1000, 1000))
+                part = max(min_part, min(rem, part + jitter))
+                rem -= part
+                t_hop = min(max_end, t0 + pd.Timedelta(minutes=int(rng.integers(*hop_min))))
+                add_txn(entry_mule, target, part, t_hop, channel="IMPS")
+                if target != aggregator:
+                    t_hop2 = min(max_end, t_hop + pd.Timedelta(minutes=int(rng.integers(*hop_min))))
+                    add_txn(target, aggregator, max(300, int(part * retain_factor)), t_hop2, channel="IMPS")
+                    t_cur = max(t_cur, t_hop2)
 
         # Cash-out from aggregator to external
         ext = external_ids[int(rng.integers(0, len(external_ids)))]
-        cash_amt = int(scam_amt * float(rng.uniform(0.65, 0.92)))
+        cash_amt = max(500, int(scam_amt * float(rng.uniform(0.65, 0.90))))
         add_txn(
             aggregator,
             ext,
             cash_amt,
-            t_cur + pd.Timedelta(minutes=int(rng.integers(3, 15))),
+            min(max_end, t_cur + pd.Timedelta(minutes=int(rng.integers(5, 30)))),
             channel="ATM",
         )
 
@@ -358,41 +397,80 @@ def generate_dataset(
         for pay_day in (1, 28):
             t_pay = BASE_START + pd.Timedelta(days=pay_day, hours=10)
             for k, emp in enumerate(emp_slice):
-                add_txn(
-                    pid,
-                    emp,
-                    int(rng.integers(25_000, 75_000)),
-                    t_pay + pd.Timedelta(minutes=k),
-                    channel="NEFT",
-                )
+                sal = int(rng.integers(25_000, 75_000))
+                t_sal = t_pay + pd.Timedelta(minutes=k)
+                add_txn(pid, emp, sal, t_sal, channel="NEFT")
+                # Salary then rent + bill payments look-alike (1h-18h later)
+                if k % 2 == 0:
+                    rc = rent_collectors[k % len(rent_collectors)]
+                    add_txn(
+                        emp,
+                        rc,
+                        int(sal * float(rng.uniform(0.25, 0.40))),
+                        t_sal + pd.Timedelta(hours=int(rng.integers(1, 14))),
+                        channel="UPI",
+                    )
+                    for b_i in range(2):
+                        add_txn(
+                            emp,
+                            merchant_ids[(k + b_i) % len(merchant_ids)],
+                            int(rng.integers(1_200, 4_500)),
+                            t_sal + pd.Timedelta(hours=int(rng.integers(2, 20))),
+                            channel="UPI",
+                        )
 
-    # 5c. Rent collectors: monthly rent from 4-5 tenants around day 2-4
+    # 5c. Rent collectors: monthly rent from 4-5 tenants around day 2-4 and day 25-27
     for rc_idx, rc in enumerate(rent_collectors):
         tenants = honest_pool[200 + rc_idx * 5 : 200 + (rc_idx + 1) * 5]
-        for t_idx, ten in enumerate(tenants):
-            ts = BASE_START + pd.Timedelta(days=2 + (t_idx % 3), hours=11, minutes=t_idx * 2)
-            add_txn(ten, rc, int(rng.integers(12_000, 22_000)), ts, channel="UPI")
+        for base_d in (2, 25):
+            for t_idx, ten in enumerate(tenants):
+                ts = BASE_START + pd.Timedelta(days=base_d + (t_idx % 2), hours=11, minutes=t_idx * 2)
+                add_txn(ten, rc, int(rng.integers(12_000, 22_000)), ts, channel="UPI")
+            # Property maintenance/mortgage payout 24h later
+            add_txn(
+                rc,
+                external_ids[rc_idx % len(external_ids)],
+                int(rng.integers(15_000, 35_000)),
+                BASE_START + pd.Timedelta(days=base_d + 2, hours=16),
+                channel="NEFT",
+            )
 
-    # 5d. Festival spike honest accounts: normal small txns, then a shopping spike on day 15
+    # 5d. Festival spike honest accounts: normal small txns, then shopping spikes on day 15 and day 26
     for fa in festival_accounts:
-        for d in (2, 6, 10):
+        for d in (2, 6, 10, 22):
             ts = BASE_START + pd.Timedelta(days=d, hours=15)
             add_txn(fa, merchant_ids[0], int(rng.integers(300, 1_200)), ts, channel="UPI")
-        for s in range(4):
-            ts = BASE_START + pd.Timedelta(days=15, hours=18, minutes=s * 20)
-            add_txn(
-                fa,
-                merchant_ids[int(rng.integers(0, len(merchant_ids)))],
-                int(rng.integers(8_000, 25_000)),
-                ts,
-                channel="UPI",
-            )
+        for spike_d in (15, 26):
+            for s in range(4):
+                ts = BASE_START + pd.Timedelta(days=spike_d, hours=18, minutes=s * 20)
+                add_txn(
+                    fa,
+                    merchant_ids[int(rng.integers(0, len(merchant_ids)))],
+                    int(rng.integers(8_000, 25_000)),
+                    ts,
+                    channel="UPI",
+                )
 
     # 5e. Family phone accounts: normal spread-out transactions
     for fa in family_accounts:
         for d in (3, 12, 22):
             ts = BASE_START + pd.Timedelta(days=d, hours=17)
             add_txn(fa, merchant_ids[int(rng.integers(0, len(merchant_ids)))], int(rng.integers(250, 1500)), ts, channel="UPI")
+
+    # 5f. Honest traders: multiple inflows followed by supplier payouts (kept in test & train)
+    for tr_idx, tr in enumerate(honest_pool[260:272]):
+        for d in (4, 11, 18, 26):
+            for c_i in range(3):
+                buyer = honest_pool[int(rng.integers(0, 180))]
+                ts_in = BASE_START + pd.Timedelta(days=d, hours=10 + c_i * 2, minutes=int(rng.integers(0, 45)))
+                add_txn(buyer, tr, int(rng.integers(4_000, 16_000)), ts_in, channel="UPI")
+            add_txn(
+                tr,
+                merchant_ids[tr_idx % len(merchant_ids)],
+                int(rng.integers(8_000, 20_000)),
+                BASE_START + pd.Timedelta(days=d, hours=20),
+                channel="IMPS",
+            )
 
     # 6. Build labels.csv for every account
     labels_rows: list[dict[str, Any]] = []
@@ -405,9 +483,10 @@ def generate_dataset(
             {"account_id": aid, "is_mule": is_m, "ring_id": rid, "role": role}
         )
 
-    # Update accounts.csv with final opened_at (including dormant ring accounts)
+    # Update accounts.csv with final opened_at and holder_type (including dormant/merchant ring accounts)
     for row in accounts_rows:
         row["opened_at"] = _iso(acc_opened[row["account_id"]])
+        row["holder_type"] = acc_types[row["account_id"]]
 
     dfs = {
         "accounts": pd.DataFrame(accounts_rows),

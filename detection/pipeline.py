@@ -8,7 +8,7 @@ from typing import Any, Optional
 import pandas as pd
 
 from detection.anomaly import score_anomalies
-from detection.config import ALERT_RISK_THRESHOLD, ARTIFACTS_DIR
+from detection.config import ALERT_RISK_THRESHOLD, ARTIFACTS_DIR, REVIEW_RISK_THRESHOLD
 from detection.features import build_features
 from detection.innocent import check_innocent
 from detection.model import MuleModelBundle
@@ -66,9 +66,14 @@ def run_detection(
         if aid not in active_ids:
             scores_out[aid] = min(scores_out[aid], 20)
 
-    # 5. Select alerted accounts (risk >= ALERT_RISK_THRESHOLD and active up to as_of)
+    # 5. Select alerted (risk >= 50) and review-tier (30 <= risk < 50) active accounts
     alerted_ids = {
         aid for aid in active_ids if scores_out[aid] >= ALERT_RISK_THRESHOLD
+    }
+    review_ids = {
+        aid
+        for aid in active_ids
+        if REVIEW_RISK_THRESHOLD <= scores_out[aid] < ALERT_RISK_THRESHOLD
     }
 
     # 6. Ring DNA & Sleeper Watchlist
@@ -170,9 +175,23 @@ def run_detection(
             )
             ev_idx += 1
 
+    review_list = sorted(
+        [
+            {
+                "account_id": aid,
+                "risk": scores_out[aid],
+                "confidence": scored[aid].confidence,
+                "status": "review",
+            }
+            for aid in review_ids
+        ],
+        key=lambda r: (-r["risk"], r["account_id"]),
+    )
+
     return {
         "scores": scores_out,
         "alerts": alerts,
+        "review": review_list,
         "evidence": evidence,
         "rings": rings,
         "watchlist": watchlist,

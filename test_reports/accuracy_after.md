@@ -1,47 +1,45 @@
-# Accuracy Fixtures After Retraining (Harder Synthetic Data)
+# Accuracy Fixtures Results (Current Model)
 
-Total accounts: 41 | Alerted: 10 | Rings: 3 | Watchlist: 24
-
-| account_id | risk | confidence | rules_fired | alerted |
-|---|---:|---:|---|---|
-| ACC9001 | 0 | - | - | no |
-| ACC9002 | 0 | - | - | no |
-| ACC9003 | 0 | - | SHIFT | no |
-| ACC9101 | 100 | 0.316 | PASS_THROUGH | yes |
-| ACC9102 | 100 | 0.3947 | PASS_THROUGH, SHARED_DEVICE | yes |
-| ACC9103 | 100 | 0.3875 | PASS_THROUGH, SHARED_DEVICE | yes |
-| ACC9104 | 100 | 0.4377 | PASS_THROUGH, SHARED_DEVICE | yes |
-| ACC9111 | 99 | 0.4254 | FAN_OUT, PASS_THROUGH | yes |
-| ACC9112 | 100 | 0.3927 | PASS_THROUGH, SHARED_DEVICE | yes |
-| ACC9113 | 99 | 0.3068 | SHARED_DEVICE | yes |
-| ACC9114 | 1 | - | SHARED_DEVICE | no |
-| ACC9121 | 99 | 0.4257 | PASS_THROUGH, SHIFT | yes |
-| ACC9122 | 99 | 0.415 | PASS_THROUGH, SHIFT | yes |
-| ACC9123 | 98 | 0.3238 | SHIFT | yes |
-| ACC9201 | 0 | - | FAN_IN | no |
-| ACC9202 | 0 | - | FAN_OUT | no |
-| ACC9203 | 2 | - | FAN_IN | no |
-| ACC9204 | 0 | - | SHARED_DEVICE | no |
-| ACC9205 | 0 | - | SHARED_DEVICE | no |
-| ACC9206 | 0 | - | SHARED_DEVICE | no |
-| ACC9207 | 0 | - | - | no |
-| ACC9208 | 0 | - | - | no |
-| ACC9209 | 1 | - | - | no |
-| ACC9210 | 0 | - | - | no |
-| ACC9211 | 0 | - | - | no |
-| ACC9212 | 0 | - | - | no |
-| ACC9213 | 0 | - | - | no |
-| ACC9214 | 0 | - | - | no |
-| ACC9215 | 0 | - | - | no |
-| ACC9216 | 0 | - | - | no |
-| ACC9217 | 0 | - | - | no |
-| ACC9218 | 0 | - | - | no |
-| ACC9219 | 0 | - | - | no |
-| ACC9220 | 0 | - | - | no |
-| ACC9221 | 0 | - | - | no |
-| ACC9222 | 0 | - | - | no |
-| ACC9223 | 0 | - | - | no |
-| ACC9224 | 0 | - | - | no |
-| ACC9225 | 0 | - | - | no |
-| ACC9226 | 0 | - | - | no |
-| ACC9900 | 0 | - | SHIFT | no |
+| account_id | risk | confidence | rules_fired | alerted | review |
+|---|---:|---:|---|---|---|
+| ACC9001 | 0 | 0.6893 | - | no | no |
+| ACC9002 | 0 | 0.6964 | - | no | no |
+| ACC9003 | 0 | 0.7228 | SHIFT | no | no |
+| ACC9101 | 99 | 0.326 | PASS_THROUGH | yes | no |
+| ACC9102 | 96 | 0.4416 | PASS_THROUGH,SHARED_DEVICE | yes | no |
+| ACC9103 | 95 | 0.4383 | PASS_THROUGH,SHARED_DEVICE | yes | no |
+| ACC9104 | 100 | 0.4523 | PASS_THROUGH,SHARED_DEVICE | yes | no |
+| ACC9111 | 99 | 0.4584 | PASS_THROUGH,FAN_OUT | yes | no |
+| ACC9112 | 95 | 0.4459 | PASS_THROUGH,SHARED_DEVICE | yes | no |
+| ACC9113 | 91 | 0.3869 | SHARED_DEVICE | yes | no |
+| ACC9114 | 4 | 0.7542 | SHARED_DEVICE | no | no |
+| ACC9121 | 99 | 0.4374 | PASS_THROUGH,SHIFT | yes | no |
+| ACC9122 | 97 | 0.4487 | PASS_THROUGH,SHIFT | yes | no |
+| ACC9123 | 87 | 0.4263 | SHIFT | yes | no |
+| ACC9201 | 0 | 0.5282 | FAN_IN | no | no |
+| ACC9202 | 0 | 0.4793 | FAN_OUT | no | no |
+| ACC9203 | 0 | 0.6544 | FAN_IN | no | no |
+| ACC9204 | 0 | 0.7487 | SHARED_DEVICE | no | no |
+| ACC9205 | 0 | 0.7455 | SHARED_DEVICE | no | no |
+| ACC9206 | 0 | 0.7536 | SHARED_DEVICE | no | no |
+| ACC9207 | 0 | 0.6642 | - | no | no |
+| ACC9208 | 0 | 0.7468 | - | no | no |
+| ACC9209 | 0 | 0.7262 | - | no | no |
+| ACC9210 | 0 | 0.7111 | - | no | no |
+| ACC9211 | 0 | 0.7259 | - | no | no |
+| ACC9212 | 0 | 0.7452 | - | no | no |
+| ACC9213 | 0 | 0.7492 | - | no | no |
+| ACC9214 | 0 | 0.7362 | - | no | no |
+| ACC9215 | 0 | 0.7189 | - | no | no |
+| ACC9216 | 0 | 0.692 | - | no | no |
+| ACC9217 | 0 | 0.7531 | - | no | no |
+| ACC9218 | 0 | 0.7502 | - | no | no |
+| ACC9219 | 0 | 0.7336 | - | no | no |
+| ACC9220 | 0 | 0.7578 | - | no | no |
+| ACC9221 | 0 | 0.701 | - | no | no |
+| ACC9222 | 0 | 0.6921 | - | no | no |
+| ACC9223 | 0 | 0.7265 | - | no | no |
+| ACC9224 | 0 | 0.701 | - | no | no |
+| ACC9225 | 0 | 0.7575 | - | no | no |
+| ACC9226 | 0 | 0.7262 | - | no | no |
+| ACC9900 | 0 | 0.5891 | SHIFT | no | no |

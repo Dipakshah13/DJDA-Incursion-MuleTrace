@@ -80,6 +80,36 @@ def ingest_transactions_json(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Unable to parse JSON file: {exc}",
         ) from exc
+    if isinstance(payload, dict) and isinstance(payload.get("transactions"), list):
+        df = pd.DataFrame(payload["transactions"])
+        summary = _ingest_dataframe(db=db, df=df, replace=replace)
+        if isinstance(payload.get("accounts"), list):
+            from app.database.models import Account
+            for a in payload["accounts"]:
+                acc = db.get(Account, str(a.get("account_id", "")).strip())
+                if acc is not None:
+                    if a.get("holder_type"):
+                        acc.account_type = str(a["holder_type"])
+                    if a.get("holder_name"):
+                        acc.account_holder = str(a["holder_name"])
+                    if a.get("opening_balance") is not None:
+                        acc.opening_balance = int(float(a["opening_balance"]))
+        if isinstance(payload.get("complaints"), list):
+            from app.database.models import Complaint
+            for c in payload["complaints"]:
+                cid = str(c.get("complaint_id", "")).strip()
+                if cid and db.get(Complaint, cid) is None:
+                    ts = pd.to_datetime(c.get("reported_at"), utc=True).to_pydatetime()
+                    db.add(
+                        Complaint(
+                            complaint_id=cid,
+                            victim_account=str(c["victim_account"]).strip(),
+                            txn_id=str(c["txn_id"]).strip(),
+                            reported_at=ts,
+                        )
+                    )
+        db.commit()
+        return summary
     if not isinstance(payload, list):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

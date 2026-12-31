@@ -81,6 +81,37 @@ def get_rescue_plan(
     db.commit()
     candidates.sort(key=lambda item: item[0], reverse=True)
 
+    complaint_linked_accounts: list[dict[str, Any]] = []
+    for aid in trace.get("disputed_order", []):
+        acc = accounts.get(aid)
+        if acc is not None and (acc.account_type or "").lower() == "external":
+            continue
+        disp_bal = int(trace["per_account_disputed"].get(aid, 0))
+        disp_in = int(trace.get("disputed_inflow_by_account", {}).get(aid, 0))
+        risk = int(round(acc.risk_score or 0)) if acc is not None else 0
+        htype = (acc.account_type or "").lower() if acc is not None else "individual"
+        looks_genuine = (htype in {"merchant", "payroll"}) and not (bool(acc.is_flagged) if acc is not None else False)
+        if looks_genuine:
+            review_status = "Review (likely genuine merchant/payroll)"
+        elif disp_bal >= MIN_HOLD_AMOUNT:
+            review_status = "Holdable"
+        else:
+            review_status = "Already sent on"
+        complaint_linked_accounts.append(
+            {
+                "account_id": aid,
+                "label": "Linked to complaint",
+                "risk_score": risk,
+                "disputed_received": disp_in,
+                "disputed_balance": disp_bal,
+                "already_sent_on": disp_bal == 0,
+                "looks_genuine_merchant": looks_genuine,
+                "review_status": review_status,
+                "max_hold_amount": disp_bal,
+                "txn_ids": trace["disputed_txns_by_account"].get(aid, []),
+            }
+        )
+
     return {
         "complaint_id": trace["complaint_id"],
         "at": trace["at"],
@@ -88,6 +119,7 @@ def get_rescue_plan(
         "recoverable": trace["recoverable"],
         "cashed_out": trace["cashed_out"],
         "holds": [item[1] for item in candidates],
+        "complaint_linked_accounts": complaint_linked_accounts,
         "timeline": trace["timeline"],
     }
 
