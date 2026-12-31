@@ -61,12 +61,24 @@ $venvPy = Join-Path $RepoRoot ".venv\Scripts\python.exe"
 # 5. Frontend dependencies & build
 Write-Host "==> Installing frontend dependencies and building..." -ForegroundColor Cyan
 Push-Location frontend
-if (Test-Path "package-lock.json") {
-    & npm ci
-} else {
-    & npm install
+if (-not (Test-Path "node_modules\.bin\vite.cmd")) {
+    if (Test-Path "package-lock.json") {
+        & npm ci
+    } else {
+        & npm install
+    }
+    if ($LASTEXITCODE -ne 0) {
+        Pop-Location
+        Write-Host "ERROR: npm install failed (if Vite is running, stop it and retry)." -ForegroundColor Red
+        exit 1
+    }
 }
 & npm run build
+if ($LASTEXITCODE -ne 0) {
+    Pop-Location
+    Write-Host "ERROR: Frontend build failed." -ForegroundColor Red
+    exit 1
+}
 Pop-Location
 
 # 6. Model artifacts (included in repo; rebuild only if missing)

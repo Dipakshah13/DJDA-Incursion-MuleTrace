@@ -11,7 +11,7 @@ End-to-end synthetic mule-ring detection, Golden Hour FIFO money tracing, superv
 
 ### Windows (PowerShell)
 ```powershell
-git clone https://github.com/Dhruvesh5779/DJDA-Incursion-MuleTrace.git
+git clone https://github.com/Dipakshah13/DJDA-Incursion-MuleTrace.git
 cd DJDA-Incursion-MuleTrace
 git checkout fix-all
 .\scripts\setup_windows.ps1
@@ -22,7 +22,7 @@ git checkout fix-all
 
 ### macOS (Terminal)
 ```bash
-git clone https://github.com/Dhruvesh5779/DJDA-Incursion-MuleTrace.git
+git clone https://github.com/Dipakshah13/DJDA-Incursion-MuleTrace.git
 cd DJDA-Incursion-MuleTrace
 git checkout fix-all
 chmod +x scripts/setup_macos.sh scripts/start_macos.sh
