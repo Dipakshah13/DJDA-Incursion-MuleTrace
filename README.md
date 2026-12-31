@@ -5,7 +5,8 @@
 - **Live Demo:** https://djda-incursion-muletrace.onrender.com/
 - **API Docs (Swagger):** https://djda-incursion-muletrace.onrender.com/docs
 - **Health Check:** https://djda-incursion-muletrace.onrender.com/health
-- **In-Depth Project Guide:** [docs/ARCHITECTURE_AND_GUIDE.md](docs/ARCHITECTURE_AND_GUIDE.md)
+- **Features, Impact & Benefits:** [docs/FEATURES.md](docs/FEATURES.md)
+- **In-Depth Architecture & Guide:** [docs/ARCHITECTURE_AND_GUIDE.md](docs/ARCHITECTURE_AND_GUIDE.md)
 - **Backend Documentation:** [backend/README.md](backend/README.md)
 
 > **Responsible AI & Privacy Note:** All accounts, transactions, and complaints in this prototype are **100% synthetic**. ML risk scores represent **investigation priority**, not proof of fraud, and account PII is masked by default behind an HMAC-verified audit log.
@@ -14,13 +15,11 @@
 
 ## 60-Second Judge's Quick Tour
 
-1. **Open the Live App:** Visit https://djda-incursion-muletrace.onrender.com/#security and click **Use Analyst** → **Sign in**.
-2. **Load Demo Data in 1 Click:** Go to **Import Data** (`/#import-data`) and click **Load Demo Dataset (1-Click)**—this loads a connected 350-transfer slice from `data/generated/transactions.csv`, runs ML detection, and seeds complaints `CMP001`–`CMP015` from `data/generated/complaints.csv`.
-3. **Explore & Rescue:**
-   - Click any node/arrow on the graph (capped at 45 transfers for clean spacing) for live `₹` context.
-   - Open **Cases** (`/#cases`) & **Money Trail** (`/#money-trail`) for SHAP drivers and **Case Autopilot**.
-   - Open **Rescue** (`/#rescue`) to trace `CMP001`–`CMP015` (or lodge a new complaint), then switch to **Use Supervisor** (`/#security`) to approve a fund hold.
-   - Open **Sandbox** (`/#sandbox`) and drag the sliders to test adversarial evasion in real time.
+1. **Security & Login (`/#security`):** Visit https://djda-incursion-muletrace.onrender.com/#security, click **Use Analyst** → **Sign in** (`analyst` / `Analyst@2027`) to see masked accounts, reveal an account with a reason (logged in the HMAC audit chain), and verify analysts cannot approve holds (`403`). *(With `DEMO_NO_TOTP=true`, **Use Supervisor** also signs in with 1 click—no TOTP code needed.)*
+2. **Import Data (`/#import-data`):** Click **Load Demo Dataset (1-Click)** (or drop any CSV/JSON). It loads a connected **350-transfer slice** from `data/generated/transactions.csv`, runs ML detection, seeds complaints `CMP001`–`CMP015`, and renders an interactive Cytoscape graph (capped at 45 transfers for clarity—click any account or arrow for `₹` context).
+3. **Cases, Money Trail & Case Autopilot (`/#cases` & `/#money-trail`):** Open any flagged case, inspect the 2-hop mule network graph with per-account `₹` totals and SHAP drivers, click **Case Autopilot** for an evidence-grounded summary (`Gemini → Ollama → template` fallback), or export a **PDF Report**.
+4. **Golden Hour Rescue (`/#rescue`):** Select **`CMP001`** (from `CMP001`–`CMP015`) or file a new one via **Lodge a Victim Complaint**. Inspect **Disputed**, **Can still be held**, **Cashed out**, and **Linked to Complaint**, then switch to **`supervisor`** (`/#security`) and approve a hold.
+5. **Beat the System (`/#sandbox`) & Audit Verify (`/#security`):** Drag the sliders on `/#sandbox` to watch metrics and the **live Cytoscape graph** update in real time (in-memory only), then click **Verify Chain** on `/#security` to confirm HMAC audit log integrity.
 
 ---
 
