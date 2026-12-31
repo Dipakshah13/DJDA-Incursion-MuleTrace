@@ -36,14 +36,21 @@ export function normalize(title: string, input: unknown): Dataset {
     const error = (s: string) => new Error("Transfer " + (i + 1) + " — " + s);
     if (!obj || typeof obj !== "object")
       throw error("Expected a record with five fields.");
+    const rec = obj as Record<string, unknown>;
+    const normObj: Record<string, unknown> = {
+      ...rec,
+      transaction_id: rec.transaction_id ?? rec.txn_id,
+      sender_id: rec.sender_id ?? rec.sender_account,
+      receiver_id: rec.receiver_id ?? rec.receiver_account,
+    };
     for (const k of fields)
       if (
-        !["number", "string"].includes(typeof obj[k]) ||
-        !String(obj[k]).trim()
+        !["number", "string"].includes(typeof normObj[k]) ||
+        !String(normObj[k]).trim()
       )
         throw error("Missing " + k);
     const [transaction_id, sender_id, receiver_id, a, timestamp] = fields.map(
-      (k) => String(obj[k]).trim(),
+      (k) => String(normObj[k]).trim(),
     );
     if (
       [transaction_id, sender_id, receiver_id].some(

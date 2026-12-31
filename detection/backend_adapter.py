@@ -94,7 +94,8 @@ def predict_account(payload: dict[str, Any]) -> dict[str, Any]:
                 ]
             ),
             "devices": pd.DataFrame(
-                [{"device_id": did, "device_type": "android"} for did in sorted(dev_ids)]
+                [{"device_id": did, "device_type": "android"} for did in sorted(dev_ids)],
+                columns=["device_id", "device_type"],
             ),
             "account_devices": pd.DataFrame(
                 columns=["account_id", "device_id", "first_seen"]

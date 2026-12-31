@@ -201,3 +201,55 @@ export async function fetchCaseSummary(alertId) {
   if (!res.ok) throw new Error(`Case summary failed (HTTP ${res.status})`);
   return await res.json();
 }
+
+export async function loginUser(username, password, totpCode) {
+  const res = await fetch(`${API_BASE}/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password, totp_code: totpCode || null }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.detail || `Login failed (HTTP ${res.status})`);
+  return body;
+}
+
+export async function logoutUser() {
+  await fetch(`${API_BASE}/auth/logout`, { method: "POST" });
+}
+
+export async function getMe() {
+  const res = await fetch(`${API_BASE}/auth/me`);
+  if (!res.ok) return null;
+  return await res.json();
+}
+
+export async function fetchAccounts(limit = 20) {
+  const res = await fetch(`${API_BASE}/accounts?limit=${limit}`);
+  if (!res.ok) throw new Error(`Accounts failed (HTTP ${res.status})`);
+  return await res.json();
+}
+
+export async function revealAccountPii(accountId, reason) {
+  const res = await fetch(`${API_BASE}/accounts/${encodeURIComponent(accountId)}/reveal`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reason }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.detail || `Reveal failed (HTTP ${res.status})`);
+  return body;
+}
+
+export async function fetchAuditLog() {
+  const res = await fetch(`${API_BASE}/audit`);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.detail || `Audit failed (HTTP ${res.status})`);
+  return body;
+}
+
+export async function verifyAuditLog() {
+  const res = await fetch(`${API_BASE}/audit/verify`);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.detail || `Verify failed (HTTP ${res.status})`);
+  return body;
+}
