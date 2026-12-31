@@ -14,6 +14,7 @@ from app.schemas.alert import (
 )
 from app.schemas.metrics import MetricsResponse
 from app.schemas.transaction import TransactionListResponse, TransactionResponse
+from app.services.security import mask_name
 
 
 def list_accounts(
@@ -43,8 +44,13 @@ def list_accounts(
         .limit(limit)
         .all()
     )
+    items = []
+    for row in rows:
+        item = AccountResponse.model_validate(row)
+        item.account_holder = mask_name(item.account_holder)
+        items.append(item)
     return AccountListResponse(
-        items=[AccountResponse.model_validate(row) for row in rows],
+        items=items,
         total=total,
         limit=limit,
         offset=offset,

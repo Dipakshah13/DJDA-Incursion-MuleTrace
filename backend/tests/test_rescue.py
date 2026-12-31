@@ -75,6 +75,15 @@ def test_demo_rescue_82000_recoverable_and_idempotent_holds(test_client) -> None
     with TestingSession() as db:
         assert db.query(Hold).filter(Hold.complaint_id == "CMP001").count() == 3
 
+    # Log in as supervisor (with TOTP) to approve hold
+    import pyotp
+    otp = pyotp.TOTP("JBSWY3DPEHPK3PXP").now()
+    login_res = client.post(
+        "/api/v1/auth/login",
+        json={"username": "supervisor", "password": "Supervisor@2027", "totp_code": otp},
+    )
+    assert login_res.status_code == 200
+
     # Approve hold on ACC0003
     hold_id = by_acc["ACC0003"]["hold_id"]
     dec = client.post(

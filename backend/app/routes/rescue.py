@@ -8,8 +8,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.database.connection import get_db
-from app.database.models import Account, Complaint, Transaction
+from app.database.models import Account, Complaint, Transaction, User
 from app.services.holds import decide_hold, get_rescue_plan
+from app.services.security import require_roles
 
 router = APIRouter(tags=["Rescue"])
 
@@ -86,5 +87,6 @@ def post_hold_decision(
     hold_id: str,
     payload: HoldDecisionRequest,
     db: Session = Depends(get_db),
+    _user: User = Depends(require_roles("supervisor")),
 ) -> dict:
     return decide_hold(db, hold_id=hold_id, decision=payload.status, note=payload.note)
