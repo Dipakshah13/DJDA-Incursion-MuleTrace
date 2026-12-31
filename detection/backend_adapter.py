@@ -138,6 +138,7 @@ def predict_account(payload: dict[str, Any]) -> dict[str, Any]:
     return {
         "account_id": account_id,
         "risk_score": float(scored.risk),
+        "confidence": round(float(scored.confidence) * 100.0, 1),
         "risk_level": _risk_level(scored.risk),
         "signals": signals,
         "model_version": "muletrace-xgb-v1" if bundle is not None else "muletrace-rules-fallback",

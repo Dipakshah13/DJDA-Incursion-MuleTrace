@@ -102,6 +102,7 @@ def run_detection(
 
         is_flagged = prediction.risk_level in {"MEDIUM", "HIGH", "CRITICAL"}
         account.risk_score = prediction.risk_score
+        account.confidence = prediction.confidence
         account.risk_level = prediction.risk_level
         account.is_flagged = is_flagged
 

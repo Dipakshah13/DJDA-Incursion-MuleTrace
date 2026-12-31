@@ -86,6 +86,7 @@ import {
   PanelTopOpen,
 } from "lucide-react";
 import { Edits, useEdits, LayoutOptions, UndoBar } from "./Actions";
+import { RescueView } from "./Rescue";
 import { Presentation, LayoutDashboard, Redo2, Undo2 } from "lucide-react";
 import { flushSync } from "react-dom";
 import "./studio.css";
@@ -94,6 +95,7 @@ const Explore = React.lazy(() => import("./Explore"));
 const routes = [
   "Overview",
   "Cases",
+  "Rescue",
   "Money trail",
   "Evidence vault",
   "Import data",
@@ -988,6 +990,7 @@ function App() {
 
   const [c, C] = useState(locationCase),
     [liveTick, setLiveTick] = useState(0),
+    [apiError, setApiError] = useState(""),
     [modal, M] = useState(null),
     [type, T] = useState("All"),
     [vertical, V] = useState(innerWidth < 740),
@@ -1001,7 +1004,14 @@ function App() {
     }
   };
   useEffect(() => {
-    fetchBackendCases().then(applyLiveCases);
+    fetchBackendCases().then((res) => {
+      if (!res?.ok) {
+        setApiError(res?.error || "Backend unavailable.");
+        return;
+      }
+      setApiError("");
+      applyLiveCases(res.cases);
+    });
   }, []);
   const { scrollYProgress } = useScroll(),
     progress = useSpring(scrollYProgress, { stiffness: 170, damping: 30 });
@@ -1316,6 +1326,7 @@ function App() {
                 }} />
               )}
               {page === "Cases" && <Explorer {...shared} />}
+              {page === "Rescue" && <RescueView notify={notify} />}
               {page === "Import data" && (
                 <Importer
                   dataset={dataset}

@@ -111,6 +111,7 @@ def _serialize_alert(alert: Alert) -> AlertResponse:
         account_id=alert.account_id,
         network_id=alert.network_id,
         risk_score=alert.risk_score,
+        confidence=round(float(alert.account.confidence or 0.0), 1) if alert.account else 0.0,
         risk_level=alert.risk_level,
         signals=alert.signals or [],
         model_version=alert.model_version,

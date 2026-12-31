@@ -35,6 +35,7 @@ class MLDetectionOutput(BaseModel):
 
     account_id: str
     risk_score: float = Field(ge=0.0, le=100.0)
+    confidence: float = Field(default=0.0, ge=0.0, le=100.0)
     risk_level: RiskLevel
     signals: list[str] = []
     model_version: str

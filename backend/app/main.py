@@ -13,6 +13,7 @@ from app.routes.detection import router as detection_router
 from app.routes.evidence import router as evidence_router
 from app.routes.graph import router as graph_router
 from app.routes.metrics import router as metrics_router
+from app.routes.rescue import router as rescue_router
 from app.routes.transactions import router as transactions_router
 
 
@@ -53,6 +54,7 @@ def create_app() -> FastAPI:
     application.include_router(graph_router, prefix=settings.api_v1_prefix)
     application.include_router(evidence_router, prefix=settings.api_v1_prefix)
     application.include_router(metrics_router, prefix=settings.api_v1_prefix)
+    application.include_router(rescue_router, prefix=settings.api_v1_prefix)
 
     @application.get("/", tags=["System"])
     def read_root() -> dict[str, str]:

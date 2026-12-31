@@ -1,7 +1,7 @@
 """SQLAlchemy ORM models for accounts, transactions, alerts, and evidence."""
 
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, JSON, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.connection import Base
@@ -21,7 +21,10 @@ class Account(Base):
     account_holder: Mapped[str | None] = mapped_column(String(128), nullable=True)
     account_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
     ifsc_code: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    account_number: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    opening_balance: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     risk_score: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    confidence: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     risk_level: Mapped[str] = mapped_column(String(16), default="LOW", nullable=False, index=True)
     is_flagged: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
@@ -91,4 +94,37 @@ class Evidence(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
 
     alert: Mapped["Alert"] = relationship("Alert", back_populates="evidence_items")
+
+
+class Complaint(Base):
+    """Represents a victim fraud complaint tied to a disputed transaction."""
+
+    __tablename__ = "complaints"
+
+    complaint_id: Mapped[str] = mapped_column(String(64), primary_key=True, index=True)
+    victim_account: Mapped[str] = mapped_column(
+        String(64), ForeignKey("accounts.account_id"), nullable=False, index=True
+    )
+    txn_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("transactions.transaction_id"), nullable=False, index=True
+    )
+    reported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class Hold(Base):
+    """Represents a suggested or analyst-decided lien/hold on an account."""
+
+    __tablename__ = "holds"
+
+    hold_id: Mapped[str] = mapped_column(String(64), primary_key=True, index=True)
+    complaint_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("complaints.complaint_id"), nullable=False, index=True
+    )
+    account_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("accounts.account_id"), nullable=False, index=True
+    )
+    amount: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="suggested", nullable=False, index=True)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
 

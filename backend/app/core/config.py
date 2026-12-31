@@ -38,7 +38,7 @@ class Settings:
         default_factory=lambda: _parse_origins(os.getenv("CORS_ORIGINS"))
     )
     use_mock_ml: bool = field(
-        default_factory=lambda: _parse_bool(os.getenv("USE_MOCK_ML"), default=True)
+        default_factory=lambda: _parse_bool(os.getenv("USE_MOCK_ML"), default=False)
     )
 
 

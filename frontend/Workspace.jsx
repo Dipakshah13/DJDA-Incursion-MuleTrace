@@ -602,11 +602,11 @@ export function Importer({ dataset, setDataset, onBackendSync }) {
     B(true);
     try {
       setDataset(await new LocalSource(f).load());
-      try {
-        const synced = await syncFileToBackend(f);
-        if (synced && onBackendSync) onBackendSync(synced);
-      } catch {
-        /* Backend optional in offline preview */
+      const synced = await syncFileToBackend(f);
+      if (synced?.ok && synced.cases && onBackendSync) {
+        onBackendSync(synced.cases);
+      } else if (synced && !synced.ok) {
+        E(synced.error || "Backend sync failed.");
       }
     } catch (e) {
       E(e.message);

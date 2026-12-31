@@ -30,7 +30,8 @@ def test_detection_run_stores_predictions_and_alerts(test_client) -> None:
     assert body["accounts_evaluated"] == 1
     assert body["alerts_created"] == 1
     assert body["results"][0]["account_id"] == "SYNTH_ACC_002"
-    assert body["results"][0]["is_mock"] is True
+    assert body["results"][0]["is_mock"] is False
+    assert 0.0 <= body["results"][0]["confidence"] <= 100.0
 
     with TestingSession() as db:
         acc = db.get(Account, "SYNTH_ACC_002")

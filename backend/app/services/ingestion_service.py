@@ -1,12 +1,13 @@
 """CSV transaction ingestion service with validation and duplicate protection."""
 
 import io
+import json
 from datetime import datetime, timezone
 import pandas as pd
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.database.models import Account, Transaction
+from app.database.models import Account, Alert, Complaint, Evidence, Hold, Transaction
 from app.schemas.ingestion import IngestionSummary, RowValidationError
 
 REQUIRED_COLUMNS = {
@@ -39,7 +40,58 @@ def _parse_timestamp(value: object) -> datetime | None:
         return None
 
 
-def ingest_transactions_csv(db: Session, file_bytes: bytes) -> IngestionSummary:
+def _clear_existing_data(db: Session) -> None:
+    """Remove prior dataset records so a new import does not mix with old data."""
+    db.query(Hold).delete()
+    db.query(Complaint).delete()
+    db.query(Evidence).delete()
+    db.query(Alert).delete()
+    db.query(Transaction).delete()
+    db.query(Account).delete()
+    db.flush()
+
+
+def _normalize_columns(df: pd.DataFrame) -> pd.DataFrame:
+    df.columns = [str(col).strip() for col in df.columns]
+    alias_map = {
+        "txn_id": "transaction_id",
+        "sender_id": "sender_account",
+        "receiver_id": "receiver_account",
+    }
+    rename = {k: v for k, v in alias_map.items() if k in df.columns and v not in df.columns}
+    if rename:
+        df = df.rename(columns=rename)
+    return df
+
+
+def ingest_transactions_json(
+    db: Session, file_bytes: bytes, replace: bool = False
+) -> IngestionSummary:
+    """Parse, validate, and store transactions from a JSON list."""
+    if not file_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded JSON file is empty.",
+        )
+    try:
+        payload = json.loads(file_bytes.decode("utf-8"))
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unable to parse JSON file: {exc}",
+        ) from exc
+    if not isinstance(payload, list):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="JSON file must contain an array of transaction objects.",
+        )
+    df = pd.DataFrame(payload)
+    return _ingest_dataframe(db=db, df=df, replace=replace)
+
+
+def ingest_transactions_csv(
+    db: Session, file_bytes: bytes, replace: bool = False
+) -> IngestionSummary:
     """Parse, validate, deduplicate, and store transactions from a CSV file."""
     if not file_bytes:
         raise HTTPException(
@@ -55,7 +107,16 @@ def ingest_transactions_csv(db: Session, file_bytes: bytes) -> IngestionSummary:
             detail=f"Unable to parse CSV file: {exc}",
         ) from exc
 
-    df.columns = [str(col).strip() for col in df.columns]
+    return _ingest_dataframe(db=db, df=df, replace=replace)
+
+
+def _ingest_dataframe(
+    db: Session, df: pd.DataFrame, replace: bool = False
+) -> IngestionSummary:
+    if replace:
+        _clear_existing_data(db)
+
+    df = _normalize_columns(df)
     missing_cols = sorted(REQUIRED_COLUMNS - set(df.columns))
     if missing_cols:
         raise HTTPException(

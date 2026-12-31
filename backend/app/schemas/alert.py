@@ -28,6 +28,7 @@ class AlertResponse(BaseModel):
     account_id: str
     network_id: str | None = None
     risk_score: float
+    confidence: float = 0.0
     risk_level: str
     signals: list[str]
     model_version: str | None = None
@@ -51,6 +52,7 @@ class AlertEvidenceDetailResponse(BaseModel):
     alert_id: str
     account_id: str
     risk_score: float
+    confidence: float = 0.0
     risk_level: str
     model_version: str | None = None
     signals: list[str]
