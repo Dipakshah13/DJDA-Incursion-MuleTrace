@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { ShieldAlert, Play, Pause, Check, X, Clock3, AlertCircle } from "lucide-react";
-import { decideHold, fetchComplaints, fetchRescue } from "./api";
+import { ShieldAlert, Play, Pause, Check, X, Clock3, AlertCircle, PlusCircle } from "lucide-react";
+import { createComplaint, decideHold, fetchComplaints, fetchRescue, fetchTransactions } from "./api";
 import { money } from "./data";
 
 export function RescueView({ notify }) {
@@ -13,19 +13,52 @@ export function RescueView({ notify }) {
   const [playing, setPlaying] = useState(false);
   const [confirming, setConfirming] = useState(null);
   const [note, setNote] = useState("");
+  const [showLodge, setShowLodge] = useState(false);
+  const [txOptions, setTxOptions] = useState([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [form, setForm] = useState({
+    complaint_id: `CMP_${Math.floor(100 + Math.random() * 900)}`,
+    victim_account: "",
+    txn_id: "",
+    reported_at: new Date().toISOString(),
+  });
 
-  useEffect(() => {
+  const loadComplaints = (selectId) =>
     fetchComplaints()
       .then((d) => {
         const list = d.complaints || [];
         setComplaints(list);
-        if (list.length) setSelectedId(list[0].complaint_id);
+        if (selectId) {
+          setSelectedId(selectId);
+        } else if (list.length) {
+          setSelectedId(list[0].complaint_id);
+        } else {
+          setShowLodge(true);
+        }
         setLoading(false);
       })
       .catch((e) => {
         setError(e.message);
         setLoading(false);
       });
+
+  useEffect(() => {
+    loadComplaints();
+    fetchTransactions(50)
+      .then((d) => {
+        const items = d.items || [];
+        setTxOptions(items);
+        if (items.length) {
+          const first = items[items.length - 1];
+          setForm((prev) => ({
+            ...prev,
+            victim_account: prev.victim_account || first.sender_account,
+            txn_id: prev.txn_id || first.transaction_id,
+            reported_at: first.timestamp || prev.reported_at,
+          }));
+        }
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -70,6 +103,31 @@ export function RescueView({ notify }) {
     }
   };
 
+  const handleLodgeComplaint = async (e) => {
+    e.preventDefault();
+    setError("");
+    setSubmitting(true);
+    try {
+      const created = await createComplaint({
+        complaint_id: form.complaint_id.trim(),
+        victim_account: form.victim_account.trim(),
+        txn_id: form.txn_id.trim(),
+        reported_at: form.reported_at.trim(),
+      });
+      notify?.(`Complaint ${created.complaint_id} filed`);
+      setShowLodge(false);
+      setForm((prev) => ({
+        ...prev,
+        complaint_id: `CMP_${Math.floor(100 + Math.random() * 900)}`,
+      }));
+      await loadComplaints(created.complaint_id);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   if (loading) return <div className="wrapper hub"><p>Loading complaints…</p></div>;
 
   return (
@@ -79,19 +137,28 @@ export function RescueView({ notify }) {
           <div className="overline">Golden Hour · FIFO Money Trace</div>
           <h1>Rescue &amp; Hold Suggestions</h1>
         </div>
-        {complaints.length > 0 && (
-          <select
-            aria-label="Select complaint"
-            value={selectedId}
-            onChange={(e) => setSelectedId(e.target.value)}
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+          {complaints.length > 0 && (
+            <select
+              aria-label="Select complaint"
+              value={selectedId}
+              onChange={(e) => setSelectedId(e.target.value)}
+            >
+              {complaints.map((c) => (
+                <option key={c.complaint_id} value={c.complaint_id}>
+                  {c.complaint_id} · {c.victim_account} ({c.txn_id})
+                </option>
+              ))}
+            </select>
+          )}
+          <button
+            className="solid"
+            type="button"
+            onClick={() => setShowLodge((v) => !v)}
           >
-            {complaints.map((c) => (
-              <option key={c.complaint_id} value={c.complaint_id}>
-                {c.complaint_id} · {c.victim_account} ({c.txn_id})
-              </option>
-            ))}
-          </select>
-        )}
+            <PlusCircle size={15} /> {showLodge ? "Close form" : "Lodge complaint"}
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -100,7 +167,85 @@ export function RescueView({ notify }) {
         </div>
       )}
 
-      {!complaints.length && !error && (
+      {showLodge && (
+        <form
+          onSubmit={handleLodgeComplaint}
+          className="paper block3"
+          style={{ marginBottom: 16, display: "grid", gap: 12 }}
+        >
+          <div className="between">
+            <h3 style={{ margin: 0 }}>Lodge a Victim Complaint</h3>
+            {txOptions.length > 0 && (
+              <select
+                aria-label="Quick-fill from stored transaction"
+                value={form.txn_id}
+                onChange={(e) => {
+                  const tx = txOptions.find((t) => t.transaction_id === e.target.value);
+                  if (tx) {
+                    setForm((prev) => ({
+                      ...prev,
+                      victim_account: tx.sender_account,
+                      txn_id: tx.transaction_id,
+                      reported_at: tx.timestamp,
+                    }));
+                  }
+                }}
+              >
+                {txOptions.map((tx) => (
+                  <option key={tx.transaction_id} value={tx.transaction_id}>
+                    {tx.transaction_id}: {tx.sender_account} → {tx.receiver_account} ({money(tx.amount)})
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+          <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
+            <label>
+              Complaint ID
+              <input
+                required
+                value={form.complaint_id}
+                onChange={(e) => setForm({ ...form, complaint_id: e.target.value })}
+                placeholder="CMP_DEMO_001"
+              />
+            </label>
+            <label>
+              Victim Account
+              <input
+                required
+                value={form.victim_account}
+                onChange={(e) => setForm({ ...form, victim_account: e.target.value })}
+                placeholder="SYNTH_ACC_001"
+              />
+            </label>
+            <label>
+              Disputed Transaction ID
+              <input
+                required
+                value={form.txn_id}
+                onChange={(e) => setForm({ ...form, txn_id: e.target.value })}
+                placeholder="SYNTH_TX_001"
+              />
+            </label>
+            <label>
+              Reported At (ISO Timestamp)
+              <input
+                required
+                value={form.reported_at}
+                onChange={(e) => setForm({ ...form, reported_at: e.target.value })}
+                placeholder="2026-12-29T09:15:00Z"
+              />
+            </label>
+          </div>
+          <div>
+            <button className="solid" type="submit" disabled={submitting}>
+              {submitting ? "Filing complaint…" : "File Complaint & Trace"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {!complaints.length && !error && !showLodge && (
         <div className="paper block3">
           <h3>No complaints filed yet</h3>
           <p>File or ingest complaints to run FIFO Golden Hour rescue tracing.</p>

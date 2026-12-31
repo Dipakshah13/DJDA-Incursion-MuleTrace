@@ -58,6 +58,16 @@ function toFrontendCase(alert, graph, idx) {
 
   nodes.forEach((n) => {
     n.related = txns.filter((t) => t.from === n || t.to === n);
+    if (!n.amount) {
+      const inflow = txns
+        .filter((t) => t.to === n)
+        .reduce((sum, t) => sum + t.amount, 0);
+      const outflow = txns
+        .filter((t) => t.from === n)
+        .reduce((sum, t) => sum + t.amount, 0);
+      n.amount = inflow || outflow || 0;
+      n.base = Math.round((inflow || n.amount) * 0.35);
+    }
   });
 
   const totalAmount = txns.reduce((sum, t) => sum + t.amount, 0);
@@ -137,6 +147,23 @@ export async function syncFileToBackend(file) {
 export async function fetchComplaints() {
   const res = await fetch(`${API_BASE}/complaints`);
   if (!res.ok) throw new Error(`Complaints API failed (HTTP ${res.status})`);
+  return await res.json();
+}
+
+export async function createComplaint(payload) {
+  const res = await fetch(`${API_BASE}/complaints`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.detail || `Create complaint failed (HTTP ${res.status})`);
+  return body;
+}
+
+export async function fetchTransactions(limit = 50) {
+  const res = await fetch(`${API_BASE}/transactions?limit=${limit}`);
+  if (!res.ok) throw new Error(`Transactions API failed (HTTP ${res.status})`);
   return await res.json();
 }
 
